@@ -226,6 +226,7 @@ export default function Dashboard() {
   const [salonSlike, setSalonSlike] = useState<SalonSlikaRow[]>([])
   const [recenzije, setRecenzije] = useState<RecenzijaRow[]>([])
   const [recenzijeLoading, setRecenzijeLoading] = useState(true)
+  const [klijentiCount, setKlijentiCount] = useState<number | null>(null)
   const qrGeneratedForSlugRef = useRef('')
   const [recenzijaOdgovorId, setRecenzijaOdgovorId] = useState<string | null>(null)
   const [recenzijaOdgovorText, setRecenzijaOdgovorText] = useState('')
@@ -404,6 +405,19 @@ export default function Dashboard() {
     () => usluge.filter((u) => (u as { aktivan?: boolean | null }).aktivan !== false),
     [usluge],
   )
+  const brojKlijenata = useMemo(() => {
+    const uniquePhones = new Set(
+      termini
+        .map((t) => (t.telefon_klijenta || '').replace(/[\s\-()]/g, '').replace(/^\+/, '').trim())
+        .filter(Boolean),
+    )
+    return Math.max(klijentiCount ?? 0, uniquePhones.size)
+  }, [klijentiCount, termini])
+  const prosjecnaOcjenaPregled = useMemo(() => {
+    if (recenzije.length === 0) return '0.0'
+    const zbir = recenzije.reduce((sum, r) => sum + Number(r.ocjena || 0), 0)
+    return (zbir / recenzije.length).toFixed(1)
+  }, [recenzije])
 
   const rucniMozeUcitatiTermine = Boolean(
     showRucniTerminModal &&
@@ -615,10 +629,11 @@ export default function Dashboard() {
         supabase.from('saloni').select('naziv, created_at').eq('preporucio_salon_id', salonId).order('created_at', { ascending: true }),
         supabase.from('salon_slike').select('id, url, opis, redoslijed').eq('salon_id', salonId).order('redoslijed', { ascending: true }).order('created_at', { ascending: true }),
         supabase.from('recenzije').select('id, client_id, ocjena, komentar, odgovor, odgovor_created_at, created_at, salon_clients ( ime )').eq('salon_id', salonId).order('created_at', { ascending: false }),
+        supabase.from('salon_clients').select('id', { count: 'exact', head: true }).eq('salon_id', salonId),
       ])
 
       void secondaryPromise
-        .then(([crnaRes, rashodiRes, prefRes, slikeRes, recRes]) => {
+        .then(([crnaRes, rashodiRes, prefRes, slikeRes, recRes, klijentiRes]) => {
           if (crnaRes.status === 'fulfilled' && !crnaRes.value.error) {
             const nowMs = Date.now()
             const aktivni = (crnaRes.value.data || []).filter(
@@ -654,6 +669,9 @@ export default function Dashboard() {
           }
           if (recRes.status === 'fulfilled') {
             setRecenzije((recRes.value.data || []) as unknown as RecenzijaRow[])
+          }
+          if (klijentiRes.status === 'fulfilled' && !klijentiRes.value.error) {
+            setKlijentiCount(klijentiRes.value.count ?? 0)
           }
         })
         .finally(() => {
@@ -2139,18 +2157,61 @@ export default function Dashboard() {
           ✓ {rucniTerminUspjeh}
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: '12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
         {[
-          { label: 'Termini danas', value: danasnjiTermini.length.toString(), icon: '📅' },
-          { label: 'Budući termini', value: buduciTermini.length.toString(), icon: '⏭️' },
-          { label: 'Prošli termini', value: prosliTermini.length.toString(), icon: '↩️' },
-          { label: 'Ukupno termina', value: termini.length.toString(), icon: '📋' },
-        ].map((s, i) => (
-          <div key={i} style={{ ...cardStyle, textAlign: 'center' }}>
-            <div style={{ fontSize: '24px', marginBottom: '8px' }}>{s.icon}</div>
-            <div style={{ fontSize: '20px', fontWeight: 500, color: gold, marginBottom: '4px' }}>{s.value}</div>
-            <div style={{ fontSize: '11px', color: muted }}>{s.label}</div>
-          </div>
+          {
+            icon: '📅',
+            value: danasnjiTermini.length.toString(),
+            label: 'Termini danas',
+            onClick: () => {
+              setAktivan('termini')
+              setTerminFilter('danas')
+              setIzabraniDatum(todayKey)
+            },
+          },
+          {
+            icon: '💈',
+            value: aktivneUsluge.length.toString(),
+            label: 'Usluge',
+            onClick: () => setAktivan('usluge'),
+          },
+          {
+            icon: '📦',
+            value: lager.length.toString(),
+            label: 'Artikala u lageru',
+            onClick: () => setAktivan('lager'),
+          },
+          {
+            icon: '👥',
+            value: brojKlijenata.toString(),
+            label: 'Klijenata',
+            onClick: () => setAktivan('analitika'),
+          },
+          {
+            icon: '⭐',
+            value: prosjecnaOcjenaPregled,
+            label: 'Prosječna ocjena',
+            onClick: () => setAktivan('recenzije'),
+          },
+        ].map((s) => (
+          <button
+            key={s.label}
+            type="button"
+            onClick={s.onClick}
+            style={{
+              ...cardStyle,
+              textAlign: 'left',
+              cursor: 'pointer',
+              width: '100%',
+              fontFamily: 'inherit',
+            }}
+          >
+            <div style={{ fontSize: '22px', marginBottom: '8px' }}>{s.icon}</div>
+            <div style={{ fontSize: '26px', color: gold, fontWeight: 700, lineHeight: 1.15, marginBottom: '4px' }}>
+              {s.value}
+            </div>
+            <div style={{ color: muted, fontSize: '12px' }}>{s.label}</div>
+          </button>
         ))}
       </div>
 
