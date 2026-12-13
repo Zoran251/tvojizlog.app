@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { getSafeNextPath, parseSalonSlugFromPath } from '@/lib/safe-next-path'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import type { AppealSummary, BlacklistStatus } from '@/lib/blacklist'
+import { BrandLogo } from '@/components/brand-logo'
 
 const BLACKLIST_NOTICE_KEY = 'salonpro_google_blacklist_notice'
 
@@ -234,16 +235,8 @@ function AuthCallbackInner() {
           textAlign: 'center',
         }}
       >
-        <div
-          style={{
-            fontSize: 22,
-            fontWeight: 500,
-            color: '#d4af37',
-            marginBottom: 18,
-            letterSpacing: '.3px',
-          }}
-        >
-          SalonPro
+        <div style={{ marginBottom: 20 }}>
+          <BrandLogo variant="card" />
         </div>
 
         {!greska ? (

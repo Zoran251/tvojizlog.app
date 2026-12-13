@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { BrandLogo } from '@/components/brand-logo'
 
 const gold = '#d4af37'
 const text = '#f5f0e8'
@@ -302,9 +303,9 @@ export default function DemoDashboard() {
               </p>
               <div style={{ background: 'rgba(212,175,55,.1)', border: `0.5px solid ${goldBorder}`, borderRadius: '14px', padding: '16px', marginBottom: '16px' }}>
                 <div style={{ color: muted, fontSize: '11px', marginBottom: '6px' }}>JAVNI LINK</div>
-                <div style={{ color: gold, fontSize: '15px', wordBreak: 'break-all' }}>https://salonpro.com/salon/elegance</div>
+                <div style={{ color: gold, fontSize: '15px', wordBreak: 'break-all' }}>https://tvojizlog.app/salon/elegance</div>
               </div>
-              <button style={btnGold} onClick={() => { navigator.clipboard.writeText('https://salonpro.com/salon/elegance'); showToast('Link kopiran (demo)') }}>
+              <button style={btnGold} onClick={() => { navigator.clipboard.writeText('https://tvojizlog.app/salon/elegance'); showToast('Link kopiran (demo)') }}>
                 Kopiraj link
               </button>
             </div>
@@ -371,8 +372,8 @@ export default function DemoDashboard() {
       `}</style>
 
       <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: `0.5px solid ${goldBorder}`, background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
-        <Link href="/" style={{ fontSize: '20px', fontWeight: 500, background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', textDecoration: 'none' }}>
-          SalonPro
+        <Link href="/" style={{ textDecoration: 'none' }}>
+          <BrandLogo variant="nav" />
         </Link>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           <span style={{ fontSize: '12px', color: gold, background: 'rgba(212,175,55,.1)', padding: '6px 14px', borderRadius: '20px' }}>

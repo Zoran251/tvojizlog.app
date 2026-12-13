@@ -295,10 +295,10 @@ export async function DELETE(request: Request, context: RouteCtx) {
     const adminPoruka = `${warningEmoji} TERMIN OTKAZAN\n\nKlijent: ${clientData.ime}\nVrijeme: ${formatDatumVrijemeBelgrad(datumVrijeme)}\nTip: ${tier}\n\nProvjerite dashboard!`
     const emailPredmet =
       tier === 'blacklist'
-        ? 'SalonPro: hitno — termin otkazan (kasno otkazivanje)'
+        ? 'Tvoj Izlog: hitno — termin otkazan (kasno otkazivanje)'
         : tier === 'late_warning'
-          ? 'SalonPro: termin otkazan — upozorenje'
-          : 'SalonPro: termin otkazan'
+          ? 'Tvoj Izlog: termin otkazan — upozorenje'
+          : 'Tvoj Izlog: termin otkazan'
 
     try {
       void sendSalonAdminEmail({ subject: emailPredmet, text: adminPoruka }).catch((err) => {
@@ -563,7 +563,7 @@ export async function PATCH(request: Request, context: RouteCtx) {
 
       try {
         void sendSalonAdminEmail({
-          subject: 'SalonPro: promjena vremena termina',
+          subject: 'Tvoj Izlog: promjena vremena termina',
           text: adminPoruka,
         }).catch((err) => {
           console.error('[appointments] Email reschedule notification failed:', err)

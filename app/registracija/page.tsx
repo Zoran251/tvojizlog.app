@@ -10,6 +10,7 @@ import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { isCustomerMetadata } from '@/lib/user-role'
 import { GoogleAuthButton } from '@/components/google-auth-button'
+import { BrandLogo } from '@/components/brand-logo'
 
 const tipovi = ['Frizerski salon', 'Kozmetički salon', 'Salon za nokte', 'Spa / Wellness', 'Barbershop', 'Drugo']
 
@@ -355,7 +356,7 @@ function RegistracijaForm() {
       `}</style>
 
       <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
-        <Link href="/" style={{ fontSize: '22px', fontWeight: 500, background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'shimmer 3s linear infinite', textDecoration: 'none' }}>SalonPro</Link>
+        <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
         <Link href="/login" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>Već imam nalog <span style={{ color: '#d4af37' }}>→</span></Link>
       </nav>
 
@@ -542,7 +543,7 @@ function RegistracijaForm() {
               <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '12px', padding: '16px', marginBottom: '28px' }}>
                 <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', marginBottom: '6px' }}>TVOJA LANDING PAGE</div>
                 <div style={{ fontSize: '15px', color: '#d4af37', fontWeight: 500 }}>
-                  salonpro.com/salon/{fallbackSalonSlug(buildSalonSlug(forma.naziv))}
+                  tvojizlog.app/salon/{fallbackSalonSlug(buildSalonSlug(forma.naziv))}
                 </div>
               </div>
               <Link href="/login" style={{ display: 'block', width: '100%', padding: '16px', borderRadius: '16px', background: 'linear-gradient(135deg,#d4af37,#b8960c)', color: '#0a0a0a', fontSize: '16px', fontWeight: 600, textDecoration: 'none', textAlign: 'center' }}>
@@ -554,7 +555,7 @@ function RegistracijaForm() {
       </div>
 
       <footer style={{ textAlign: 'center', padding: '20px', borderTop: '0.5px solid rgba(212,175,55,.1)', color: 'rgba(245,240,232,.25)', fontSize: '12px' }}>
-        © {new Date().getFullYear()} SalonPro
+        © {new Date().getFullYear()} Tvoj Izlog
       </footer>
     </main>
   )

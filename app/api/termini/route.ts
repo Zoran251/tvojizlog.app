@@ -295,7 +295,7 @@ async function posaljiEmailNoviTermin(params: {
       'Provjerite dashboard.',
     ]
     await sendSalonAdminEmail({
-      subject: `SalonPro: novi termin — ${salonNaziv}`,
+      subject: `Tvoj Izlog: novi termin — ${salonNaziv}`,
       text: redovi.join('\n'),
     })
   } catch (err) {
@@ -409,11 +409,11 @@ async function posaljiEmailKorisnikuNakonZakazivanja(params: {
       '',
       'Kada salon potvrdi termin, dobićete još jednu poruku na ovu adresu.',
       '',
-      '— SalonPro',
+      '— Tvoj Izlog',
     ].join('\n')
     await sendTransactionalEmail({
       to,
-      subject: `SalonPro: zahtjev za termin — ${salonNaziv}`,
+      subject: `Tvoj Izlog: zahtjev za termin — ${salonNaziv}`,
       text,
     })
   } catch (err) {

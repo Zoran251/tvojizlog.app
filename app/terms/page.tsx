@@ -1,10 +1,11 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
+import { BrandLogo } from '@/components/brand-logo'
 
 export const metadata: Metadata = {
-  title: 'Uslovi korištenja | Salon Pro',
-  description: 'Uslovi korištenja aplikacije Salon Pro za upravljanje frizerskim i kozmetičkim salonima.',
+  title: 'Uslovi korištenja | Tvoj Izlog',
+  description: 'Uslovi korištenja aplikacije Tvoj Izlog za upravljanje frizerskim i kozmetičkim salonima.',
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -37,7 +38,7 @@ export default function TermsPage() {
       `}</style>
 
       <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
-        <Link href="/" style={{ fontSize: '22px', fontWeight: 500, background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'shimmer 3s linear infinite', textDecoration: 'none' }}>SalonPro</Link>
+        <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
         <Link href="/" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>← Nazad na početnu</Link>
       </nav>
 
@@ -52,13 +53,13 @@ export default function TermsPage() {
         <div style={{ background: '#111', border: '0.5px solid rgba(212,175,55,.15)', borderRadius: '20px', padding: '48px' }}>
           <Section title="1. Uvod i prihvaćanje uslova">
             <p>
-              Dobrodošli u Salon Pro (&quot;mi&quot;, &quot;naš&quot;, &quot;aplikacija&quot;). Koristeći našu aplikaciju i usluge, prihvaćate ove Uslove korištenja (&quot;Uslovi&quot;). Molimo vas da ih pažljivo pročitate.
+              Dobrodošli u Tvoj Izlog (&quot;mi&quot;, &quot;naš&quot;, &quot;aplikacija&quot;). Koristeći našu aplikaciju i usluge, prihvaćate ove Uslove korištenja (&quot;Uslovi&quot;). Molimo vas da ih pažljivo pročitate.
             </p>
           </Section>
 
           <Section title="2. Opis usluge">
             <p>
-              Salon Pro je SaaS platforma za upravljanje frizerskim, kozmetičkim i drugim tipovima salona. Omogućuje: online zakazivanje termina putem javne landing stranice, upravljanje uslugama, zaposlenima, lagerom, analitiku, automatske podsjetnike, recenzije, lojalnost i crnu listu klijenata.
+              Tvoj Izlog je SaaS platforma za upravljanje frizerskim, kozmetičkim i drugim tipovima salona. Omogućuje: online zakazivanje termina putem javne landing stranice, upravljanje uslugama, zaposlenima, lagerom, analitiku, automatske podsjetnike, recenzije, lojalnost i crnu listu klijenata.
             </p>
           </Section>
 
@@ -98,7 +99,7 @@ export default function TermsPage() {
 
           <Section title="7. Intelektualna svojina">
             <ul style={{ paddingLeft: '20px', margin: 0 }}>
-              <li>Kod, dizajn, baza podataka i funkcionalnosti Salon Pro su naša intelektualna svojina.</li>
+              <li>Kod, dizajn, baza podataka i funkcionalnosti platforme Tvoj Izlog su naša intelektualna svojina.</li>
               <li>Vlasnik salona zadržava prava na svoje slike, logo, tekstove i podatke klijenata.</li>
               <li>Prilikom otkazivanja pretplate, vlasnik može izvesti svoje podatke (JSON/CSV).</li>
             </ul>
@@ -133,7 +134,7 @@ export default function TermsPage() {
           <Section title="12. Kontakt">
             <p>
               Za pitanja oko ovih Uslova:{' '}
-              <a href="mailto:legal@salonpro.com" style={{ color: GOLD }}>legal@salonpro.com</a> ili putem{' '}
+              <a href="mailto:legal@tvojizlog.app" style={{ color: GOLD }}>legal@tvojizlog.app</a> ili putem{' '}
               <Link href="/#contact" style={{ color: GOLD }}>kontakt forme</Link>.
             </p>
           </Section>
@@ -147,7 +148,7 @@ export default function TermsPage() {
       </div>
 
       <footer style={{ borderTop: '0.5px solid rgba(212,175,55,.1)', padding: '24px', textAlign: 'center', color: 'rgba(245,240,232,.25)', fontSize: '12px' }}>
-        © {new Date().getFullYear()} SalonPro. Sva prava zadržana.
+        © {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.
       </footer>
     </main>
   )

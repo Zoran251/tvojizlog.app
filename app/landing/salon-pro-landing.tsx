@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { AnimatePresence, motion, useInView } from 'framer-motion'
 import { BG, CARD, GOLD, GOLD_DARK, GOLD_LIGHT } from './constants'
 import { StorySlideshow } from './story-slideshow'
+import { BrandLogo } from '@/components/brand-logo'
 import './landing-responsive.css'
 
 function FadeIn({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
@@ -443,11 +444,8 @@ export default function SalonProLanding() {
           borderBottom: '1px solid rgba(255,255,255,0.04)',
         }}
       >
-        <span
-          className="lp-nav-brand"
-          style={{ color: GOLD, fontFamily: 'Georgia,serif', fontStyle: 'italic', letterSpacing: '0.2em' }}
-        >
-          Salon Pro
+        <span className="lp-nav-brand">
+          <BrandLogo variant="nav" />
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <Link href="/demo" className="lp-nav-link" style={{ color: 'rgba(255,255,255,0.4)', fontFamily: 'sans-serif', textDecoration: 'none' }}>
@@ -527,7 +525,7 @@ export default function SalonProLanding() {
               Ništa što ne treba.
             </h2>
             <p className="lp-features-lead" style={{ color: 'rgba(255,255,255,0.4)', fontFamily: 'sans-serif', lineHeight: 1.7, margin: '0 auto' }}>
-              Salon Pro je napravljen za frizere i kozmetičare — ne za IT stručnjake.
+              Tvoj Izlog je napravljen za frizere i kozmetičare — ne za IT stručnjake.
             </p>
           </div>
         </FadeIn>
@@ -839,7 +837,7 @@ export default function SalonProLanding() {
           </div>
           <div style={{ display: 'flex', gap: 20, justifyContent: 'center', flexWrap: 'wrap' }}>
             {[
-              { name: 'Marija P.', salon: 'Salon Marija', rating: 5, text: 'Od kada koristim Salon Pro, uštedim 3 sata dnevno na telefonu. Klijenti sami zakazuju, podsjetnici idu automatski — ja samo radim.', highlight: true },
+              { name: 'Marija P.', salon: 'Salon Marija', rating: 5, text: 'Od kada koristim Tvoj Izlog, uštedim 3 sata dnevno na telefonu. Klijenti sami zakazuju, podsjetnici idu automatski — ja samo radim.', highlight: true },
               { name: 'Marko J.', salon: 'Marko Barber', rating: 5, text: 'QR kod na izlogu je genijalna stvar. Prolaznici skeniraju i odmah zakažu. Nikad lakše.', highlight: false },
               { name: 'Jelena N.', salon: 'Nail Art Studio', rating: 4, text: 'Lager me spasio — više ne naručujem na slijepo. Vidim tačno šta se troši i kada treba naručiti.', highlight: false },
               { name: 'Ana K.', salon: 'Frizerski Studio Ana', rating: 5, text: 'Crna lista je fantastična. Više nema klijenata koji se ne pojave. Preporučujem svakom salonu!', highlight: true },
@@ -929,15 +927,15 @@ export default function SalonProLanding() {
           padding: '24px 0',
         }}
       >
-        <span className="lp-footer-brand" style={{ color: GOLD, fontFamily: 'Georgia,serif', fontStyle: 'italic' }}>
-          Salon Pro
+        <span className="lp-footer-brand">
+          <BrandLogo variant="compact" />
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           <FooterLink href="/terms">Uslovi korištenja</FooterLink>
           <span style={{ color: 'rgba(255,255,255,0.15)' }}>·</span>
           <FooterLink href="/privacy">Privatnost</FooterLink>
           <span style={{ color: 'rgba(255,255,255,0.18)', fontFamily: 'sans-serif', fontSize: '13px' }}>
-            © {new Date().getFullYear()} Salon Pro. Sva prava zadržana.
+            © {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.
           </span>
         </div>
       </footer>

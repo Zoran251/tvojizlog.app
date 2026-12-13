@@ -225,7 +225,7 @@ export async function POST(request: Request) {
       ].join('\n')
 
       void sendSalonAdminEmail({
-        subject: `SalonPro: nova žalba kupca (${formatBlacklistLevelLabel(nivo)})`,
+        subject: `Tvoj Izlog: nova žalba kupca (${formatBlacklistLevelLabel(nivo)})`,
         text: emailBody,
       }).catch((err) => {
         console.error('[blacklist-appeal] Admin email failed:', err)

@@ -11,6 +11,7 @@ import { formatAuthError } from '@/lib/format-auth-error'
 import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { GoogleAuthButton } from '@/components/google-auth-button'
+import { BrandLogo } from '@/components/brand-logo'
 
 async function linkKupacNaSalon(params: {
   salonId: string
@@ -472,8 +473,8 @@ export default function KupacRegistracijaPage() {
           zIndex: 100,
         }}
       >
-        <Link href="/" style={{ fontSize: 22, fontWeight: 500, background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'shimmer 3s linear infinite', textDecoration: 'none' }}>
-          SalonPro
+        <Link href="/" style={{ textDecoration: 'none' }}>
+          <BrandLogo variant="nav" />
         </Link>
         <span style={{ fontSize: 12, color: 'rgba(245,240,232,.35)' }}>Kupac</span>
       </nav>

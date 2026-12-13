@@ -1,11 +1,12 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
+import { BrandLogo } from '@/components/brand-logo'
 
 export const metadata: Metadata = {
-  title: 'Pravila privatnosti | Salon Pro',
+  title: 'Pravila privatnosti | Tvoj Izlog',
   description:
-    'Pravila privatnosti i zaštite podataka platforme Salon Pro za Srbiju, Bosnu i Hercegovinu i EU (GDPR).',
+    'Pravila privatnosti i zaštite podataka platforme Tvoj Izlog za Srbiju, Bosnu i Hercegovinu i EU (GDPR).',
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -76,20 +77,8 @@ export default function PrivacyPage() {
           zIndex: 100,
         }}
       >
-        <Link
-          href="/"
-          style={{
-            fontSize: '22px',
-            fontWeight: 500,
-            background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)',
-            backgroundSize: '200% auto',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            animation: 'shimmer 3s linear infinite',
-            textDecoration: 'none',
-          }}
-        >
-          SalonPro
+        <Link href="/" style={{ textDecoration: 'none' }}>
+          <BrandLogo variant="nav" />
         </Link>
         <Link href="/" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>
           ← Nazad na početnu
@@ -122,7 +111,7 @@ export default function PrivacyPage() {
         >
           <Section title="1. Operator platforme i teritorijalna primjena">
             <p>
-              Platformu <strong>Salon Pro</strong> („mi“, „platforma“) razvija i održava osnivač platforme kao fizičko
+              Platformu <strong>Tvoj Izlog</strong> („mi“, „platforma“) razvija i održava osnivač platforme kao fizičko
               lice za potrebe salona i njihovih klijenata prvenstveno na tržištu <strong>Republike Srbije</strong> i{' '}
               <strong>Bosne i Hercegovine</strong>, sa tehničkom i pravnom arhitekturom usklađenom sa{' '}
               <strong>Opštom uredbom o zaštiti podataka Evropske unije (GDPR — Uredba (EU) 2016/679)</strong> radi
@@ -131,8 +120,8 @@ export default function PrivacyPage() {
             <p style={{ marginTop: '10px' }}>
               Obrada ličnih podataka vrši se u skladu sa Zakonom o zaštiti podataka o ličnosti Republike Srbije, Zakonom
               o zaštiti ličnih podataka Bosne i Hercegovine i odredbama GDPR-a. Kontakt za pitanja privatnosti:{' '}
-              <a href="mailto:privacy@salonpro.com" style={{ color: GOLD }}>
-                privacy@salonpro.com
+              <a href="mailto:privacy@tvojizlog.app" style={{ color: GOLD }}>
+                privacy@tvojizlog.app
               </a>
               .
             </p>
@@ -140,23 +129,23 @@ export default function PrivacyPage() {
 
           <Section title="2. Obuhvat i uloge u obradi podataka">
             <p>
-              Ova Pravila privatnosti odnose se na sve dijelove platforme Salon Pro: početnu prezentaciju i kontakt formu,
+              Ova Pravila privatnosti odnose se na sve dijelove platforme Tvoj Izlog: početnu prezentaciju i kontakt formu,
               kontrolnu tablu za vlasnike salona (Dashboard), javne stranice salona za online zakazivanje, korisnički
               portal za kupce, kao i prateća obavještenja i administrativne alate.
             </p>
             <BulletList
               items={[
                 <>
-                  <strong>Podaci vlasnika salona i posjetilaca platforme</strong>: Salon Pro nastupa kao{' '}
+                  <strong>Podaci vlasnika salona i posjetilaca platforme</strong>: Tvoj Izlog nastupa kao{' '}
                   <strong>rukovalac (kontrolor)</strong> podataka.
                 </>,
                 <>
                   <strong>Podaci klijenata pojedinačnog salona</strong> (zakazani termini, bilješke, lojalnost u okviru tog
-                  salona): vlasnik salona je <strong>rukovalac (kontrolor)</strong>, dok je Salon Pro tehnički{' '}
+                  salona): vlasnik salona je <strong>rukovalac (kontrolor)</strong>, dok je Tvoj Izlog tehnički{' '}
                   <strong>obrađivač (procesor)</strong> podataka.
                 </>,
                 <>
-                  <strong>Jedinstveni nalog kupca i zaštita od zloupotreba</strong>: Salon Pro upravlja jedinstvenim
+                  <strong>Jedinstveni nalog kupca i zaštita od zloupotreba</strong>: Tvoj Izlog upravlja jedinstvenim
                   kupac-nalogom za prijavu kod više salona i mehanizmom zaštite od zloupotreba termina (crna lista).
                   Saloni imaju uvid <strong>isključivo u sopstvene blokirane klijente</strong> — podaci o blokiranim
                   kupcima ne dijele se između različitih salona.
@@ -307,7 +296,7 @@ export default function PrivacyPage() {
                   trenutku <strong>nije aktivirano</strong> jer osnivač platforme kao fizičko lice razmatra održiv i
                   zakonit model monetizacije i naplate. Kada online kartično plaćanje bude uvedeno (npr. putem
                   licenciranog PCI-DSS procesora plaćanja kao što je Stripe ili ovlašćenog lokalnog PSP partnera),
-                  platne kartice će se obrađivati direktno kod procesora — <strong>Salon Pro nikada neće vidjeti,
+                  platne kartice će se obrađivati direktno kod procesora — <strong>Tvoj Izlog nikada neće vidjeti,
                   obrađivati niti čuvati brojeve platnih kartica, CVV kodove niti bankovne podatke</strong>.
                 </>,
               ]}
@@ -357,8 +346,8 @@ export default function PrivacyPage() {
               svakom nivou ima direktno pravo da u aplikaciji podnese <strong>žalbu administratoru</strong> radi ljudske
               provjere i eventualnog brisanja blokade, a i sam salon može u svakom trenutku ukloniti blokadu svog
               klijenta. Zahtjeve u vezi sa terminima možete uputiti direktno salonu ili nama na{' '}
-              <a href="mailto:privacy@salonpro.com" style={{ color: GOLD }}>
-                privacy@salonpro.com
+              <a href="mailto:privacy@tvojizlog.app" style={{ color: GOLD }}>
+                privacy@tvojizlog.app
               </a>
               , a mi ćemo odgovoriti u roku od najkasnije 30 dana. Takođe imate pravo podnošenja pritužbe nadležnom
               nadzornom organu (Povjereniku za informacije od javnog značaja i zaštitu podataka o ličnosti u Srbiji,
@@ -418,8 +407,8 @@ export default function PrivacyPage() {
             </p>
             <p style={{ marginTop: '10px' }}>
               Kontakt za privatnost:{' '}
-              <a href="mailto:privacy@salonpro.com" style={{ color: GOLD }}>
-                privacy@salonpro.com
+              <a href="mailto:privacy@tvojizlog.app" style={{ color: GOLD }}>
+                privacy@tvojizlog.app
               </a>{' '}
               ili putem{' '}
               <Link href="/#contact" style={{ color: GOLD }}>
@@ -446,7 +435,7 @@ export default function PrivacyPage() {
           fontSize: '12px',
         }}
       >
-        © {new Date().getFullYear()} SalonPro. Sva prava zadržana.
+        © {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.
       </footer>
     </main>
   )

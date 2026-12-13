@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { AnimatePresence, motion } from 'framer-motion'
 import { GOLD, GOLD_DARK, GOLD_LIGHT, SLIDES } from './constants'
 import { SCENES } from './scenes'
+import { BrandLogo } from '@/components/brand-logo'
 
 import type { Variants } from 'framer-motion'
 
@@ -128,16 +129,8 @@ export function StorySlideshow({ onDone }: StorySlideshowProps) {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span
-                className="lp-story-brand"
-                style={{
-                  color: slide.accent,
-                  fontFamily: 'Georgia,serif',
-                  fontStyle: 'italic',
-                  letterSpacing: '0.18em',
-                }}
-              >
-                Salon Pro
+              <span className="lp-story-brand">
+                <BrandLogo variant="compact" />
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div

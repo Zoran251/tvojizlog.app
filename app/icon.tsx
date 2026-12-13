@@ -36,14 +36,14 @@ export default function Icon() {
           <div
             style={{
               color: '#090909',
-              fontSize: 156,
+              fontSize: 164,
               fontWeight: 800,
-              letterSpacing: -16,
+              letterSpacing: -8,
               lineHeight: 1,
               display: 'flex',
             }}
           >
-            SP
+            TI
           </div>
         </div>
       </div>

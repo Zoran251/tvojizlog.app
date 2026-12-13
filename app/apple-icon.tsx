@@ -40,7 +40,7 @@ export default function AppleIcon() {
               <div style={{ width: 7, height: 20, background: '#fff0a6', borderRadius: 2 }} />
               <div style={{ width: 7, height: 13, background: '#f7d66a', borderRadius: 2 }} />
             </div>
-            <div style={{ fontSize: 56, fontWeight: 800, letterSpacing: -5 }}>SP</div>
+            <div style={{ fontSize: 58, fontWeight: 800, letterSpacing: -2 }}>TI</div>
           </div>
         </div>
       </div>

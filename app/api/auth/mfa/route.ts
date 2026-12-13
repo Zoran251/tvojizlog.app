@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     if (body.action === 'enroll') {
       const { data, error } = await userClient.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: 'SalonPro Authenticator',
+        friendlyName: 'Tvoj Izlog Authenticator',
       })
       if (error) {
         return NextResponse.json({ error: 'Aktivacija 2FA nije uspjela.' }, { status: 400 })

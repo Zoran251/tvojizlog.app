@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { validatePasswordComplexity } from '@/lib/validation'
+import { BrandLogo } from '@/components/brand-logo'
 
 export default function ZaboravljenaLozinkaPage() {
   const router = useRouter()
@@ -135,20 +136,8 @@ export default function ZaboravljenaLozinkaPage() {
           zIndex: 100,
         }}
       >
-        <Link
-          href="/"
-          style={{
-            fontSize: '22px',
-            fontWeight: 500,
-            background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)',
-            backgroundSize: '200% auto',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            animation: 'shimmer 3s linear infinite',
-            textDecoration: 'none',
-          }}
-        >
-          SalonPro
+        <Link href="/" style={{ textDecoration: 'none' }}>
+          <BrandLogo variant="nav" />
         </Link>
         <Link href="/login" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>
           ← Nazad na prijavu
@@ -189,7 +178,7 @@ export default function ZaboravljenaLozinkaPage() {
             </h1>
             <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.45)', lineHeight: 1.55 }}>
               {recoveryMode
-                ? 'Unesite novu bezbjednu lozinku za vaš SalonPro nalog.'
+                ? 'Unesite novu bezbjednu lozinku za vaš Tvoj Izlog nalog.'
                 : 'Unesite email adresu i poslaćemo vam link za resetovanje lozinke.'}
             </p>
           </div>

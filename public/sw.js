@@ -9,7 +9,7 @@ self.addEventListener('activate', function (event) {
 
 self.addEventListener('push', function (event) {
   var data = {
-    title: 'SalonPro',
+    title: 'Tvoj Izlog',
     body: '',
     icon: '/favicon.ico',
     badge: '/favicon.ico',
@@ -42,7 +42,7 @@ self.addEventListener('push', function (event) {
     options.renotify = true
   }
 
-  event.waitUntil(self.registration.showNotification(data.title || 'SalonPro', options))
+  event.waitUntil(self.registration.showNotification(data.title || 'Tvoj Izlog', options))
 })
 
 self.addEventListener('notificationclick', function (event) {

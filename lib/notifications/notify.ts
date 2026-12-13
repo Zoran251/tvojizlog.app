@@ -80,7 +80,7 @@ export async function notifyAppointmentConfirmed(params: {
       `Datum i vrijeme: ${when}`,
       '',
       'Vaš termin je potvrđen, ukoliko trebate izmjeniti nešto uradite to najkasnije 6h prije termina.',
-      '— SalonPro',
+      '— Tvoj Izlog',
     ].join('\n')
 
     await sendTransactionalEmail({
@@ -124,7 +124,7 @@ export async function notifyAppointmentCancelled(params: {
       `Datum i vrijeme: ${when}`,
       '',
       'Možete zakazati novi termin putem naše stranice.',
-      '— SalonPro',
+      '— Tvoj Izlog',
     ].join('\n')
 
     await sendTransactionalEmail({

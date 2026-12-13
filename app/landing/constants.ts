@@ -63,7 +63,7 @@ export const SLIDES: SlideData[] = [
     bg: 'radial-gradient(ellipse at 50% 30%, #1a1400 0%, #070707 68%)',
     accent: GOLD,
     accentGlow: 'rgba(212,175,55,0.22)',
-    headline: 'Salon Pro.\nRadi dok ti se odmaraš.',
+    headline: 'Tvoj Izlog.\nRadi dok ti se odmaraš.',
     body: 'Klijenti zakazuju sami 24/7. Podsjetnici idu automatski. Lager se prati u realnom vremenu. Ti samo uživaš u poslu.',
     sub: 'QR kod · Online booking · Email obavještenja · Analitika',
   },

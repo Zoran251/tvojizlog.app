@@ -2407,7 +2407,7 @@ export default function SalonLandingClient({
 
         <div style={{ marginTop: '48px', paddingTop: '24px', borderTop: '0.5px solid rgba(212,175,55,.1)', textAlign: 'center' }}>
           <p style={{ fontSize: '12px', color: 'rgba(245,240,232,.2)' }}>
-            Powered by <span style={{ color: 'rgba(212,175,55,.5)' }}>SalonPro</span>
+            Powered by <span style={{ color: 'rgba(212,175,55,.5)' }}>Tvoj Izlog</span>
           </p>
         </div>
       </div>

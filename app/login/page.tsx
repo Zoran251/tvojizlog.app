@@ -5,6 +5,7 @@ import { authPasswordViaApi } from '@/lib/auth-via-api'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { GoogleAuthButton } from '@/components/google-auth-button'
+import { BrandLogo } from '@/components/brand-logo'
 
 export default function Login() {
   const [loading, setLoading] = useState(false)
@@ -63,14 +64,16 @@ export default function Login() {
       `}</style>
 
       <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
-        <Link href="/" style={{ fontSize: '22px', fontWeight: 500, background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'shimmer 3s linear infinite', textDecoration: 'none' }}>SalonPro</Link>
+        <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
         <Link href="/registracija" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>Nemate nalog? <span style={{ color: '#d4af37' }}>Registrujte se →</span></Link>
       </nav>
 
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <div className="login-card" style={{ width: '100%', maxWidth: '440px', background: '#111', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '24px', padding: '40px', animation: 'fadeUp .6s ease' }}>
           <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-            <div style={{ width: '56px', height: '56px', background: 'linear-gradient(135deg,#d4af37,#b8960c)', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', margin: '0 auto 16px' }}>✂️</div>
+            <div style={{ marginBottom: '16px' }}>
+              <BrandLogo variant="card" showText={false} />
+            </div>
             <h1 style={{ fontSize: '26px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>Dobrodošli nazad</h1>
             <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.4)' }}>Prijavite se u vaš salon</p>
           </div>
@@ -125,7 +128,7 @@ export default function Login() {
       </div>
 
       <footer style={{ textAlign: 'center', padding: '20px', borderTop: '0.5px solid rgba(212,175,55,.1)', color: 'rgba(245,240,232,.25)', fontSize: '12px' }}>
-        © {new Date().getFullYear()} SalonPro
+        © {new Date().getFullYear()} Tvoj Izlog
       </footer>
     </main>
   )

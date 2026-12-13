@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { fileToUslugaSlikaDataUrl } from '@/lib/usluga-slika'
+import { BrandLogo } from '@/components/brand-logo'
 
 type AdminTab = 'saloni' | 'usluge' | 'lager' | 'termini' | 'zaposleni' | 'rashodi' | 'lojalnost' | 'kupci_crna_lista' | 'zalbe' | 'pretplate' | 'poruke'
 
@@ -553,7 +554,7 @@ export default function AdminPage() {
     return (
       <div style={{ background: '#0a0a0a', minHeight: '100vh', color: text, fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
         <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: `0.5px solid ${goldBorder}`, background: 'rgba(10,10,10,.97)' }}>
-          <span style={{ fontSize: '20px', fontWeight: 500, color: gold }}>SalonPro Admin</span>
+          <BrandLogo variant="nav" suffix="Admin" />
           <button onClick={() => void odjava()} style={{ background: 'transparent', border: `0.5px solid ${goldBorder}`, color: muted, padding: '8px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px' }}>
             Odjava
           </button>
@@ -629,7 +630,7 @@ export default function AdminPage() {
     <div style={{ background: '#0a0a0a', minHeight: '100vh', color: text, fontFamily: 'sans-serif' }}>
       <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: `0.5px solid ${goldBorder}`, background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <Link href="/" style={{ fontSize: '20px', fontWeight: 500, color: gold, textDecoration: 'none' }}>SalonPro</Link>
+          <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
           <span style={{ fontSize: '13px', color: muted }}>Admin panel</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

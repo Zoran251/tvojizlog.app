@@ -201,7 +201,7 @@ export async function POST(request: Request) {
       '',
       upozorenjeCrnaLista,
       '',
-      '— SalonPro',
+      '— Tvoj Izlog',
     ].join('\n')
 
     const r = await sendTransactionalEmail({

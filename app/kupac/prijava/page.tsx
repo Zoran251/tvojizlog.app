@@ -10,6 +10,7 @@ import { waitForClientSession } from '@/lib/wait-client-session'
 import type { AppealSummary, BlacklistStatus } from '@/lib/blacklist'
 import BlacklistAppealCard from '@/components/blacklist-appeal-card'
 import { GoogleAuthButton } from '@/components/google-auth-button'
+import { BrandLogo } from '@/components/brand-logo'
 
 const BLACKLIST_NOTICE_KEY = 'salonpro_google_blacklist_notice'
 
@@ -100,20 +101,8 @@ function KupacPrijavaForm() {
       }}
     >
       <div style={{ textAlign: 'center', marginBottom: 32 }}>
-        <div
-          style={{
-            width: 56,
-            height: 56,
-            background: 'linear-gradient(135deg,#d4af37,#b8960c)',
-            borderRadius: 16,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 24,
-            margin: '0 auto 16px',
-          }}
-        >
-          👤
+        <div style={{ marginBottom: 16 }}>
+          <BrandLogo variant="card" showText={false} />
         </div>
         <h1 style={{ fontSize: 26, fontWeight: 500, color: '#f5f0e8', marginBottom: 8 }}>Prijava kao kupac</h1>
         <p style={{ fontSize: 14, color: 'rgba(245,240,232,.45)' }}>Za zakazivanje i profil kod salona</p>
@@ -277,8 +266,8 @@ export default function KupacPrijavaPage() {
           zIndex: 100,
         }}
       >
-        <Link href="/" style={{ fontSize: 22, fontWeight: 500, background: 'linear-gradient(90deg,#d4af37,#f5e17a,#d4af37)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'shimmer 3s linear infinite', textDecoration: 'none' }}>
-          SalonPro
+        <Link href="/" style={{ textDecoration: 'none' }}>
+          <BrandLogo variant="nav" />
         </Link>
         <span style={{ fontSize: 12, color: 'rgba(245,240,232,.35)' }}>Kupac</span>
       </nav>
