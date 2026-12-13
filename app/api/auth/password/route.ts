@@ -38,14 +38,14 @@ export async function POST(request: Request) {
     const rl = await rateLimitByIpDistributed(request, 'auth-password', { maxRequests: 10, windowMs: 60_000 })
     if (!rl.ok) {
       return NextResponse.json(
-        { error: 'Previše zahteva. Pokušajte ponovo za minut.' },
+        { error: 'Previše zahtjeva. Pokušajte ponovo za minut.' },
         { status: 429 },
       )
     }
 
     const body = await request.json().catch(() => null)
     if (!body || typeof body !== 'object') {
-      return NextResponse.json({ error: 'Neispravan format zahteva.' }, { status: 400 })
+      return NextResponse.json({ error: 'Neispravan format zahtjeva.' }, { status: 400 })
     }
 
     const { url, anonKey, ok } = getPublicSupabaseEnv()
@@ -229,7 +229,7 @@ export async function POST(request: Request) {
     })
     if (error) {
       return NextResponse.json(
-        { error: 'Registracija nije uspela. Provjerite unijete podatke ili pokušajte prijavu.' },
+        { error: 'Registracija nije uspjela. Provjerite unijete podatke ili pokušajte prijavu.' },
         { status: 400 },
       )
     }

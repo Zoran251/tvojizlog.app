@@ -81,7 +81,7 @@ export default function LojalnostTab({
           </div>
         </div>
         <p style={{ fontSize: '12px', color: muted, lineHeight: 1.55, marginBottom: '18px' }}>
-          Kupac jednim nalogom može ići kod više salona; kod vas se lojalnost računa samo za termine ovde — u drugom salonu ima poseban brojač.
+          Kupac jednim nalogom može ići kod više salona; kod vas se lojalnost računa samo za termine ovdje — u drugom salonu ima poseban brojač.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '14px', marginBottom: '20px' }}>
           <div>
@@ -227,7 +227,7 @@ export default function LojalnostTab({
                           : r.razlog}
                     {' · '}
                     {new Date(r.created_at).toLocaleString('sr')}
-                    {typeof r.minuta_pre_otkazivanja === 'number' ? ` · ~${r.minuta_pre_otkazivanja} min pre termina` : ''}
+                    {typeof r.minuta_pre_otkazivanja === 'number' ? ` · ~${r.minuta_pre_otkazivanja} min prije termina` : ''}
                   </div>
                 </div>
                 <button

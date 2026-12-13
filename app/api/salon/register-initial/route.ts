@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const rl = await rateLimitByIpDistributed(request, 'salon-register', { maxRequests: 5, windowMs: 60_000 })
   if (!rl.ok) {
     return NextResponse.json(
-      { error: 'Previše zahteva. Pokušajte ponovo za minut.' },
+      { error: 'Previše zahtjeva. Pokušajte ponovo za minut.' },
       { status: 429 },
     )
   }
@@ -148,7 +148,7 @@ export async function POST(request: Request) {
 
     if (insErr) {
       console.error('[register-initial] insert error:', insErr.message)
-      return NextResponse.json({ error: 'Kreiranje salona nije uspelo.' }, { status: 400 })
+      return NextResponse.json({ error: 'Kreiranje salona nije uspjelo.' }, { status: 400 })
     }
 
     return NextResponse.json({ ok: true, slug })

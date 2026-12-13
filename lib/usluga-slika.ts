@@ -62,7 +62,7 @@ export async function fileToUslugaSlikaDataUrl(
 
   if (file.size > maxBytes) {
     const mb = Math.max(1, Math.round(maxBytes / (1024 * 1024)))
-    throw new Error(`Slika je prevelika. Maksimalno ${mb} MB pre otpremanja.`)
+    throw new Error(`Slika je prevelika. Maksimalno ${mb} MB prije otpremanja.`)
   }
   if (!jeVerovatnoSlikaFajl(file)) {
     throw new Error(
@@ -81,7 +81,7 @@ export async function fileToUslugaSlikaDataUrl(
         out = bitmapToPngDataUrl(bitmap, maxEdge)
       }
       if (out.length > maxDataUrlChars) {
-        throw new Error('Slika je i posle smanjenja prevelika. Probaj jednostavniju sliku ili manju rezoluciju.')
+        throw new Error('Slika je i poslije smanjenja prevelika. Probaj jednostavniju sliku ili manju rezoluciju.')
       }
       return out
     } finally {
@@ -108,7 +108,7 @@ export async function fileToUslugaSlikaDataUrl(
     reader.onload = () => {
       const r = reader.result
       if (typeof r !== 'string') {
-        reject(new Error('Čitanje slike nije uspelo. Probaj drugi format ili drugi pregledač.'))
+        reject(new Error('Čitanje slike nije uspjelo. Probaj drugi format ili drugi pregledač.'))
         return
       }
       const lower = r.slice(0, 80).toLowerCase()
@@ -130,7 +130,7 @@ export async function fileToUslugaSlikaDataUrl(
       }
       resolve(r)
     }
-    reader.onerror = () => reject(new Error('Čitanje fajla nije uspelo.'))
+    reader.onerror = () => reject(new Error('Čitanje fajla nije uspjelo.'))
     reader.readAsDataURL(file)
   })
 }

@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message: isConsultation
-        ? 'Hvala na zahtevu za konsultaciju. Preusmeravamo vas na zakazivanje...'
+        ? 'Hvala na zahtjevu za konsultaciju. Preusmjeravamo vas na zakazivanje...'
         : 'Hvala na upitu. Odgovorićemo u najkraćem roku.',
       redirectUrl: isConsultation ? CALENDLY_URL : null,
       id: data?.id ?? null,

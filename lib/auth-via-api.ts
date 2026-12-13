@@ -52,7 +52,7 @@ export async function authPasswordViaApi(
     })
   } catch {
     return {
-      error: 'Mrežna greška (Failed to fetch). Proverite internet vezu ili pokušajte kasnije.',
+      error: 'Mrežna greška (Failed to fetch). Provjerite internet vezu ili pokušajte kasnije.',
       userId: null,
       serverReturnedSession: false,
     }

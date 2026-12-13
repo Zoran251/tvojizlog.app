@@ -87,7 +87,7 @@ export async function DELETE(request: Request, context: RouteCtx) {
 
     if (delErr) {
       console.error('[recenzije] delete error:', delErr.message)
-      return NextResponse.json({ error: 'Brisanje recenzije nije uspelo.' }, { status: 500 })
+      return NextResponse.json({ error: 'Brisanje recenzije nije uspjelo.' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
@@ -174,7 +174,7 @@ export async function PATCH(request: Request, context: RouteCtx) {
 
     if (updErr) {
       console.error('[recenzije] odgovor update error:', updErr.message)
-      return NextResponse.json({ error: 'Dodavanje odgovora nije uspelo.' }, { status: 500 })
+      return NextResponse.json({ error: 'Dodavanje odgovora nije uspjelo.' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })

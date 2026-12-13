@@ -296,7 +296,7 @@ export async function PATCH(request: Request) {
     if (body.email !== undefined) patch.email = body.email === '' ? null : body.email
 
     if (Object.keys(patch).length === 0) {
-      return NextResponse.json({ error: 'Nema podataka za izmenu.' }, { status: 400 })
+      return NextResponse.json({ error: 'Nema podataka za izmjenu.' }, { status: 400 })
     }
 
     const { error: updErr } = await userClient.from('salon_clients').update(patch).eq('id', clientData.id)

@@ -3,11 +3,11 @@ import { isInvalidRefreshTokenError } from '@/lib/auth-refresh-errors'
 export type AuthErrorNetworkHint = 'customer' | 'salon-login' | 'salon-register'
 
 const NETWORK_MESSAGES: Record<AuthErrorNetworkHint, string> = {
-  customer: 'Ne možemo da se povežemo. Proverite internet vezu ili podešavanja servera.',
+  customer: 'Ne možemo da se povežemo. Provjerite internet vezu ili podešavanja servera.',
   'salon-login':
     'Ne možemo da se povežemo sa bazom. U Vercel dodajte NEXT_PUBLIC_SUPABASE_URL i NEXT_PUBLIC_SUPABASE_ANON_KEY, pa ponovo pokrenite deploy.',
   'salon-register':
-    'Ne možemo da se povežemo sa bazom (mrežna greška). U Vercel → Settings → Environment Variables podesite NEXT_PUBLIC_SUPABASE_URL i NEXT_PUBLIC_SUPABASE_ANON_KEY, zatim ponovo pokrenite deploy. Bez toga sajt šalje zahteve na pogrešnu adresu.',
+    'Ne možemo da se povežemo sa bazom (mrežna greška). U Vercel → Settings → Environment Variables podesite NEXT_PUBLIC_SUPABASE_URL i NEXT_PUBLIC_SUPABASE_ANON_KEY, zatim ponovo pokrenite deploy. Bez toga sajt šalje zahtjeve na pogrešnu adresu.',
 }
 
 /**
@@ -22,7 +22,7 @@ export function formatAuthError(message: string, networkHint: AuthErrorNetworkHi
     return NETWORK_MESSAGES[networkHint]
   }
   if (m.includes('email not confirmed') || m.includes('not confirmed')) {
-    return 'Potvrdite email adresu pre prijave.'
+    return 'Potvrdite email adresu prije prijave.'
   }
   if (m.includes('invalid login') || m.includes('invalid credentials')) {
     return 'Pogrešan email ili lozinka.'

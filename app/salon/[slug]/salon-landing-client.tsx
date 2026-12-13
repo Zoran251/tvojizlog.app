@@ -87,9 +87,9 @@ function formatSalonHours(salon: Salon): string[] {
     radniOd && radniDo ? `Pon-pet ${radniOd} — ${radniDo}` : '',
     subotaOd && subotaDo ? `Subota ${subotaOd} — ${subotaDo}` : '',
     salon.nedelja_zatvoreno
-      ? 'Nedelja ne radimo'
+      ? 'Nedjelja ne radimo'
       : nedeljaOd && nedeljaDo
-        ? `Nedelja ${nedeljaOd} — ${nedeljaDo}`
+        ? `Nedjelja ${nedeljaOd} — ${nedeljaDo}`
         : '',
   ].filter(Boolean)
 }
@@ -600,7 +600,7 @@ export default function SalonLandingClient({
         if (klijentUlogovan) void ucitajClientSummary({ silent: true })
       }
     } catch {
-      setGreska('Trenutno ne možemo da proverimo status termina. Pokušajte ponovo.')
+      setGreska('Trenutno ne možemo da provjerimo status termina. Pokušajte ponovo.')
     } finally {
       setStatusLoading(false)
     }
@@ -685,7 +685,7 @@ export default function SalonLandingClient({
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: '48px', marginBottom: '16px' }}>✂️</div>
           <h1 style={{ color: '#f5f0e8', fontSize: '24px', fontWeight: 500, marginBottom: '8px' }}>Salon nije pronađen</h1>
-          <p style={{ color: 'rgba(245,240,232,.4)', fontSize: '14px' }}>Proverite link i pokušajte ponovo.</p>
+          <p style={{ color: 'rgba(245,240,232,.4)', fontSize: '14px' }}>Provjerite link i pokušajte ponovo.</p>
         </div>
       </div>
     )
@@ -839,7 +839,7 @@ export default function SalonLandingClient({
       return
     }
     if (usluge.length > 0 && !odabranaUsluga) {
-      setGreska('Izaberite kategoriju i uslugu pre slanja zahteva.')
+      setGreska('Izaberite kategoriju i uslugu prije slanja zahtjeva.')
       return
     }
     if (aktivniZaposleni.length > 1 && !forma.zaposleni_id) {
@@ -962,7 +962,7 @@ export default function SalonLandingClient({
         }),
       })
       const data = (await res.json()) as { error?: string }
-      if (!res.ok) throw new Error(data.error || 'Snimanje nije uspelo.')
+      if (!res.ok) throw new Error(data.error || 'Snimanje nije uspjelo.')
       setProfilUredi(false)
       setProfilPoruka('Podaci su sačuvani.')
       await ucitajClientSummary()
@@ -1033,7 +1033,7 @@ export default function SalonLandingClient({
         }),
       })
       const data = (await res.json()) as { error?: string }
-      if (!res.ok) throw new Error(data.error || 'Snimanje nije uspelo.')
+      if (!res.ok) throw new Error(data.error || 'Snimanje nije uspjelo.')
       setTerminEdit(null)
       setTerminAkcijaPoruka('Termin je ažuriran.')
       await ucitajClientSummary()
@@ -1060,7 +1060,7 @@ export default function SalonLandingClient({
         headers: { Authorization: `Bearer ${token}` },
       })
       const data = (await res.json()) as { error?: string; message?: string }
-      if (!res.ok) throw new Error(data.error || 'Otkazivanje nije uspelo.')
+      if (!res.ok) throw new Error(data.error || 'Otkazivanje nije uspjelo.')
       setTerminEdit(null)
       setTerminAkcijaPoruka(data.message || 'Termin je otkazan.')
       await ucitajClientSummary()
@@ -1150,7 +1150,7 @@ export default function SalonLandingClient({
           }}
         >
           <span style={{ fontSize: '14px', color: '#f5f0e8' }}>
-            <strong style={{ color: gold }}>{neprocitaneObavestenja}</strong> nova obaveštenja o terminima
+            <strong style={{ color: gold }}>{neprocitaneObavestenja}</strong> nova obavještenja o terminima
           </span>
           <span style={{ fontSize: '12px', color: gold }}>Pogledaj →</span>
         </button>
@@ -1265,7 +1265,7 @@ export default function SalonLandingClient({
                 cursor: 'pointer',
               }}
             >
-              {statusLoading ? 'Provera...' : 'Proveri status'}
+              {statusLoading ? 'Provjera...' : 'Provjeri status'}
             </button>
           ) : null}
         </div>
@@ -1475,7 +1475,7 @@ export default function SalonLandingClient({
               </div>
             ))}
             <div style={{ gridColumn: '1/-1' }}>
-              <label style={{ fontSize: '11px', color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: '5px', letterSpacing: '.3px' }}>VREME *</label>
+              <label style={{ fontSize: '11px', color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: '5px', letterSpacing: '.3px' }}>VRIJEME *</label>
               {dostupniTermini.length > 0 ? (
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   {dostupniTermini.map((v) => {
@@ -1557,7 +1557,7 @@ export default function SalonLandingClient({
               <label style={{ fontSize: '11px', color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: '5px', letterSpacing: '.3px' }}>NAPOMENA</label>
               <textarea
                 style={{ width: '100%', background: '#1a1a1a', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '10px', padding: '12px 14px', fontSize: '14px', resize: 'none', height: '80px' }}
-                placeholder="Posebni zahtevi..."
+                placeholder="Posebni zahtjevi..."
                 value={forma.napomena}
                 onChange={(e) => setForma({ ...forma, napomena: e.target.value })}
               />
@@ -1695,7 +1695,7 @@ export default function SalonLandingClient({
             <div>
               <h3 style={{ fontSize: '18px', fontWeight: 500, color: '#f5f0e8', marginBottom: '4px' }}>Program lojalnosti</h3>
               <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.45)', lineHeight: 1.5 }}>
-                Nagrađujemo verne klijente u ovom salonu. Jedan nalog možete koristiti svuda; pečati i nagrade ovde ne prelaze na druge salone.
+                Nagrađujemo vjerne klijente u ovom salonu. Jedan nalog možete koristiti svuda; pečati i nagrade ovdje ne prelaze na druge salone.
               </p>
             </div>
           </div>
@@ -1717,7 +1717,7 @@ export default function SalonLandingClient({
 
       {activeView === 'booking' && mapsUrl && locationQuery && (
         <div style={{ marginTop: '48px' }}>
-          <h2 style={{ fontSize: '22px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>Gde se nalazimo</h2>
+          <h2 style={{ fontSize: '22px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>Gdje se nalazimo</h2>
           <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.4)', marginBottom: '20px' }}>
             📍 {locationQuery}
           </p>
@@ -2019,7 +2019,7 @@ export default function SalonLandingClient({
                   type="button"
                   aria-haspopup="dialog"
                   aria-expanded={notifPanelOpen}
-                  aria-label="Obaveštenja u aplikaciji"
+                  aria-label="Obavještenja u aplikaciji"
                   onClick={() => {
                     setKupacMenuOpen(false)
                     setNotifPanelOpen((o) => !o)
@@ -2064,21 +2064,21 @@ export default function SalonLandingClient({
                 {notifPanelOpen && (
                   <>
                     {isMobileHeader && <div style={modalBackdropStyle} onClick={() => setNotifPanelOpen(false)} />}
-                    <div role="dialog" aria-label="Obaveštenja" style={notificationsPanelStyle}>
+                    <div role="dialog" aria-label="Obavještenja" style={notificationsPanelStyle}>
                       {isMobileHeader && (
                         <button type="button" onClick={() => setNotifPanelOpen(false)} style={{ ...modalCloseStyle, margin: '0 14px 10px auto' }}>
                           Zatvori
                         </button>
                       )}
                       <div style={{ padding: '0 14px 10px', borderBottom: `0.5px solid ${goldBorder}` }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: '#f5f0e8' }}>Obaveštenja</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: '#f5f0e8' }}>Obavještenja</div>
                         <div style={{ fontSize: 11, color: 'rgba(245,240,232,.45)', marginTop: 4 }}>
-                          Sve unutar aplikacije — osvežava se automatski.
+                          Sve unutar aplikacije — osvježava se automatski.
                         </div>
                       </div>
                       {(clientSummary?.notifications?.length ?? 0) === 0 ? (
                         <p style={{ padding: '14px 16px', fontSize: 12, color: 'rgba(245,240,232,.45)' }}>
-                          Još nema obaveštenja o terminima.
+                          Još nema obavještenja o terminima.
                         </p>
                       ) : (
                         <ul style={{ listStyle: 'none', margin: 0, padding: '8px 0' }}>
@@ -2141,7 +2141,7 @@ export default function SalonLandingClient({
                             cursor: 'pointer',
                           }}
                         >
-                          Sva obaveštenja i profil →
+                          Sva obavještenja i profil →
                         </button>
                       </div>
                     </div>
@@ -2163,7 +2163,7 @@ export default function SalonLandingClient({
                   cursor: 'pointer',
                 }}
               >
-                {summaryLoading ? '…' : 'Osveži'}
+                {summaryLoading ? '…' : 'Osvježi'}
               </button>
             )}
             <button

@@ -38,7 +38,7 @@ export const pushNotificationTemplates = {
     oldTime: string,
     newTime: string
   ): NotificationTemplate => ({
-    title: 'Termin promenjen 🔄',
+    title: 'Termin promijenjen 🔄',
     body: `${salonName}: sa ${oldTime} na ${newTime}`,
     data: {
       type: 'appointment_updated',
@@ -100,7 +100,7 @@ export const pushNotificationTemplates = {
     oldTime: string,
     newTime: string
   ): NotificationTemplate => ({
-    title: 'Termin promenjen! 🔄',
+    title: 'Termin promijenjen! 🔄',
     body: `${clientName}: sa ${oldTime} na ${newTime}`,
     data: {
       type: 'appointment_updated_salon',
@@ -143,7 +143,7 @@ export const pushNotificationTemplates = {
     salonName: string,
     timeSlot: string
   ): NotificationTemplate => ({
-    title: 'Slobodno vreme! 📍',
+    title: 'Slobodno vrijeme! 📍',
     body: `${salonName} ima slobodno ${timeSlot}`,
     data: {
       type: 'time_slot_available',
@@ -180,13 +180,13 @@ export const whatsappTemplates = {
 
 Salon: ${salonName}
 Usluga: ${serviceName}
-Datum i vreme: ${dateTime}
+Datum i vrijeme: ${dateTime}
 
 Vaš termin je potvrđen, ukoliko trebate izmjeniti nešto uradite to najkasnije 6h prije termina.
 `,
 
   /**
-   * Obaveštenje o promeni termina od strane salona
+   * Obavještenje o promjeni termina od strane salona
    */
   appointmentUpdatedByAdmin: (
     salonName: string,
@@ -194,11 +194,11 @@ Vaš termin je potvrđen, ukoliko trebate izmjeniti nešto uradite to najkasnije
     newTime: string,
     reason?: string
   ): string => `
-🔄 Vaš termin je promenjen
+🔄 Vaš termin je promijenjen
 
 Salon: ${salonName}
-Staro vreme: ${oldTime}
-Novo vreme: ${newTime}
+Staro vrijeme: ${oldTime}
+Novo vrijeme: ${newTime}
 ${reason ? `Razlog: ${reason}` : ''}
 
 Ako vam to ne odgovara, kontaktirajte salon.
@@ -215,14 +215,14 @@ Ako vam to ne odgovara, kontaktirajte salon.
 ❌ Termin je otkazan
 
 Salon: ${salonName}
-Datum i vreme: ${dateTime}
+Datum i vrijeme: ${dateTime}
 ${reason ? `Razlog: ${reason}` : ''}
 
-Možete zakazati novi termin kapljom aplikacije ili poziva salon.
+Možete zakazati novi termin putem aplikacije ili pozvati salon.
 `,
 
   /**
-   * Podsetnik pre termina za korisnika
+   * Podsjetnik prije termina za korisnika
    */
   appointmentReminderClient: (
     salonName: string,
@@ -233,13 +233,13 @@ Možete zakazati novi termin kapljom aplikacije ili poziva salon.
 
 Salon: ${salonName}
 Usluga: ${serviceName}
-Vreme: ${dateTime}
+Vrijeme: ${dateTime}
 
 Hvala vam što koristite naše usluge.
 `,
 
   /**
-   * Obaveštenje salonu o novom zakazivanju
+   * Obavještenje salonu o novom zakazivanju
    */
   newAppointmentSalon: (
     clientName: string,
@@ -252,52 +252,52 @@ Hvala vam što koristite naše usluge.
 Klijent: ${clientName}
 Broj: ${clientPhone}
 Usluga: ${serviceName}
-Vreme: ${dateTime}
+Vrijeme: ${dateTime}
 
-Proverite dashboard za više detalja.
+Provjerite dashboard za više detalja.
 `,
 
   /**
-   * HITNA notifikacija salonu o promeni od klijenta
+   * HITNA notifikacija salonu o promjeni od klijenta
    */
   urgentAppointmentChange: (
     clientName: string,
     oldTime: string,
     newTime: string
   ): string => `
-🚨 HITNA PROMENA TERMINA!
+🚨 HITNA PROMJENA TERMINA!
 
 Klijent: ${clientName}
-Staro vreme: ${oldTime}
-Novo vreme: ${newTime}
+Staro vrijeme: ${oldTime}
+Novo vrijeme: ${newTime}
 
-Molimo proverite da li je novo vreme slobodno.
+Molimo provjerite da li je novo vrijeme slobodno.
 `,
 
   /**
-   * Obaveštenje salonu o otkazivanju od strane klijenta
+   * Obavještenje salonu o otkazivanju od strane klijenta
    */
   appointmentCancelledByClient: (
     clientName: string,
     clientPhone: string,
     dateTime: string
   ): string => `
-❌ TERMIN OTKAZAN KLIJENTOM
+❌ TERMIN OTKAZAN OD STRANE KLIJENTA
 
 Klijent: ${clientName}
 Broj: ${clientPhone}
-Vreme: ${dateTime}
+Vrijeme: ${dateTime}
 
-Vreme je sada slobodno.
+Vrijeme je sada slobodno.
 `,
 
   /**
-   * Potvrda primene WhatsApp verifikacije
+   * Potvrda primjene WhatsApp verifikacije
    */
   verificationCode: (code: string): string => `
 ✅ Kod za verifikaciju: ${code}
 
-Validan je 10 minuta. Ne delite kod sa nikime.
+Validan je 10 minuta. Ne dijelite kod ni sa kim.
 `,
 
   /**

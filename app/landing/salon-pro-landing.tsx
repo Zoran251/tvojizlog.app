@@ -234,7 +234,7 @@ function ContactForm() {
             id="email"
             name="email"
             type="email"
-            placeholder="email@primer.com"
+            placeholder="email@primjer.com"
             value={formData.email}
             onChange={handleChange}
             required
@@ -314,7 +314,7 @@ function ContactForm() {
               style={{ accentColor: GOLD, width: '18px', height: '18px' }}
               disabled={status === 'submitting'}
             />
-            Želim konsultaciju (preusmerava na Calendly)
+            Želim konsultaciju (preusmjerava na Calendly)
           </label>
         </div>
       </fieldset>
@@ -328,7 +328,7 @@ function ContactForm() {
       {status === 'success' && (
         <div style={{ background: 'rgba(50,200,100,0.1)', border: '1px solid rgba(50,200,100,0.3)', borderRadius: 10, padding: '16px', color: '#4caf81', fontSize: '14px', textAlign: 'center' }}>
           ✅ {formData.type === 'konsultacija'
-            ? 'Hvala! Preusmeravamo vas na zakazivanje konsultacije...'
+            ? 'Hvala! Preusmjeravamo vas na zakazivanje konsultacije...'
             : 'Hvala na upitu! Odgovorićemo u najkraćem roku.'}
         </div>
       )}
@@ -394,7 +394,7 @@ export default function SalonProLanding() {
     {
       icon: '💬',
       title: 'Automatski podsjetnici',
-      desc: 'Email obaveštenja oko termina. Manje zaborava, puniji kalendar.',
+      desc: 'Email obavještenja oko termina. Manje zaborava, puniji kalendar.',
     },
     {
       icon: '📊',
@@ -419,7 +419,7 @@ export default function SalonProLanding() {
     'QR kod za štampanje',
     'Online zakazivanje termina',
     'Upravljanje lagrom i sirovinama',
-    'Automatski email obaveštenja',
+    'Automatska email obavještenja',
     'Analitika i izvještaji',
     'Crna lista neodgovornih klijenata',
     'Otkaži kad hoćeš',
@@ -629,7 +629,7 @@ export default function SalonProLanding() {
                 </span>
               </div>
               <p style={{ color: 'rgba(255,255,255,0.5)', lineHeight: 1.7, fontFamily: 'sans-serif', margin: 0 }}>
-                Zaštita od klijenata koji često ne dolaze ili otkazuju u poslednji čas — po pravilima koje ti podesiš.
+                Zaštita od klijenata koji često ne dolaze ili otkazuju u posljednji čas — po pravilima koje ti podesiš.
               </p>
             </div>
           </motion.div>
@@ -863,7 +863,7 @@ export default function SalonProLanding() {
         {[
           {
             q: 'Da li moram imati tehničko znanje?',
-            a: 'Ne. Postavljanje traje oko 5 minuta. Uneseš ime, usluge, radno vreme — i gotovo. Mi vodimo računa o ostalom.',
+            a: 'Ne. Postavljanje traje oko 5 minuta. Uneseš ime, usluge, radno vrijeme — i gotovo. Mi vodimo računa o ostalom.',
           },
           {
             q: 'Šta se desi ako otkazujem?',
@@ -871,7 +871,7 @@ export default function SalonProLanding() {
           },
           {
             q: 'Kako klijenti zakazuju?',
-            a: 'Skeniraju QR kod ili kliknu na tvoj link. Biraju uslugu i slobodan termin. Ti dobijaš obaveštenje.',
+            a: 'Skeniraju QR kod ili kliknu na tvoj link. Biraju uslugu i slobodan termin. Ti dobijaš obavještenje.',
           },
           {
             q: 'Da li radi i na mobilnom?',

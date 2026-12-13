@@ -38,7 +38,7 @@ function getUserClient(token: string) {
 export async function POST(request: Request) {
   const rl = await rateLimitByIpDistributed(request, 'auth-mfa', { maxRequests: 15, windowMs: 60_000 })
   if (!rl.ok) {
-    return NextResponse.json({ error: 'Previše zahteva.' }, { status: 429 })
+    return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
   }
 
   const authToken = getBearerToken(request)

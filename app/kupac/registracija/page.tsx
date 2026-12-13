@@ -36,7 +36,7 @@ async function linkKupacNaSalon(params: {
     }),
   })
   const data = (await res.json()) as { error?: string }
-  if (!res.ok || data.error) return { ok: false, error: data.error || 'Povezivanje nije uspelo.' }
+  if (!res.ok || data.error) return { ok: false, error: data.error || 'Povezivanje nije uspjelo.' }
   return { ok: true }
 }
 
@@ -239,7 +239,7 @@ function KupacRegistracijaForm() {
           email,
         })
         if (!link.ok) {
-          setGreska(link.error || 'Kupac je sačuvan, ali povezivanje sa salonom nije uspelo.')
+          setGreska(link.error || 'Kupac je sačuvan, ali povezivanje sa salonom nije uspjelo.')
           setLoading(false)
           return
         }

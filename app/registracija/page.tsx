@@ -143,7 +143,7 @@ function RegistracijaForm() {
           return
         }
         if (res2.status !== 503) {
-          setGreska(formatAuthError(j2.error || 'Kreiranje salona nije uspelo.', 'salon-register'))
+          setGreska(formatAuthError(j2.error || 'Kreiranje salona nije uspjelo.', 'salon-register'))
           setLoading(false)
           return
         }
@@ -231,7 +231,7 @@ function RegistracijaForm() {
           setGreska(
             formatAuthError(
               j2.error ||
-                'Kreiranje salona nije uspelo. Isključi obaveznu potvrdu emaila u Supabase-u (Authentication) ili dodaj SUPABASE_SERVICE_ROLE_KEY na Vercel.',
+                'Kreiranje salona nije uspjelo. Isključi obaveznu potvrdu emaila u Supabase-u (Authentication) ili dodaj SUPABASE_SERVICE_ROLE_KEY na Vercel.',
               'salon-register',
             ),
           )
@@ -475,7 +475,7 @@ function RegistracijaForm() {
                     autoCapitalize="characters"
                   />
                   <p style={{ fontSize: '11px', color: 'rgba(245,240,232,.32)', marginTop: '6px', lineHeight: 1.5 }}>
-                    Ako si došao preko linka sa kodom, polje je već popunjeno. Posle tri nova salona koja se registruju preko tvog koda, godišnja pretplata je {Math.round(299 * 0.85)} € umesto 299 €.
+                    Ako si došao preko linka sa kodom, polje je već popunjeno. Poslije tri nova salona koja se registruju preko tvog koda, godišnja pretplata je {Math.round(299 * 0.85)} € umjesto 299 €.
                   </p>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -537,7 +537,7 @@ function RegistracijaForm() {
                 Dobrodošao, <span style={{ color: '#d4af37', fontWeight: 500 }}>{forma.naziv}</span>!
               </p>
               <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.45)', lineHeight: 1.7, marginBottom: '32px' }}>
-                Proveri email i potvrdi registraciju, zatim se prijavi.
+                Provjeri email i potvrdi registraciju, zatim se prijavi.
               </p>
               <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '12px', padding: '16px', marginBottom: '28px' }}>
                 <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', marginBottom: '6px' }}>TVOJA LANDING PAGE</div>

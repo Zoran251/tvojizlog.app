@@ -150,9 +150,9 @@ export default function ClientProfileView({
         >
           <h3 style={{ fontSize: '17px', fontWeight: 600, color: '#f5f0e8', marginBottom: '10px' }}>Tvoji podaci</h3>
           <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.55)', lineHeight: 1.6, marginBottom: '16px' }}>
-            Prijavite se ili registrujte kao kupac (zlatna ikonica profila u meniju) da biste videli podatke,
-            obaveštenja o terminima i lojalnost za ovaj salon. Isti nalog možete koristiti i kod drugih salona; program
-            lojalnosti i broj dolazaka uvek su vezani samo za salon u kom zakazujete.
+            Prijavite se ili registrujte kao kupac (zlatna ikonica profila u meniju) da biste vidjeli podatke,
+            obavještenja o terminima i lojalnost za ovaj salon. Isti nalog možete koristiti i kod drugih salona; program
+            lojalnosti i broj dolazaka uvijek su vezani samo za salon u kom zakazujete.
           </p>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <Link
@@ -215,7 +215,7 @@ export default function ClientProfileView({
                       opacity: clientSummary ? 1 : 0.5,
                     }}
                   >
-                    Izmeni podatke
+                    Izmijeni podatke
                   </button>
                   {clientMeError && !summaryLoading ? (
                     <button
@@ -337,7 +337,7 @@ export default function ClientProfileView({
                   clientMeError.includes('telefona') ||
                   clientMeError.includes('profil')) && (
                   <p style={{ marginBottom: '12px', color: 'rgba(245,240,232,.55)' }}>
-                    Ako ste se tek prijavili, proverite da li su ime i telefon sačuvani u profilu kupca (meni profila), pa pokušajte ponovo.
+                    Ako ste se tek prijavili, provjerite da li su ime i telefon sačuvani u profilu kupca (meni profila), pa pokušajte ponovo.
                   </p>
                 )}
                 <button
@@ -452,7 +452,7 @@ export default function ClientProfileView({
           {clientSummary && obavestenja.length > 0 && (
             <div style={{ background: '#161616', border: `0.5px solid ${goldBorder}`, borderRadius: '18px', padding: '22px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-                <h3 style={{ fontSize: '17px', fontWeight: 600, color: '#f5f0e8' }}>🔔 Obaveštenja</h3>
+                <h3 style={{ fontSize: '17px', fontWeight: 600, color: '#f5f0e8' }}>🔔 Obavještenja</h3>
                 {neprocitaneObavestenja > 0 ? (
                   <span style={{ fontSize: '11px', color: gold, border: `0.5px solid ${goldBorder}`, padding: '4px 10px', borderRadius: '20px' }}>
                     {neprocitaneObavestenja} nepročitanih
@@ -517,7 +517,7 @@ export default function ClientProfileView({
                     cursor: 'pointer',
                   }}
                 >
-                  {prikaziSvaObavestenja ? 'Prikaži samo najnovija obaveštenja' : `Prikaži ceo istorijat (${obavestenja.length})`}
+                  {prikaziSvaObavestenja ? 'Prikaži samo najnovija obavještenja' : `Prikaži cijeli istorijat (${obavestenja.length})`}
                 </button>
               ) : null}
             </div>
@@ -589,7 +589,7 @@ export default function ClientProfileView({
                   </div>
                 </div>
                 <div style={{ marginBottom: '14px', fontSize: '13px', color: 'rgba(245,240,232,.7)', lineHeight: 1.55 }}>
-                  Posete: {clientSummary.loyalty.visits_count} · Nagrada: {clientSummary.loyalty.reward_ready ? 'spremna' : 'nije spremna'}
+                  Posjete: {clientSummary.loyalty.visits_count} · Nagrada: {clientSummary.loyalty.reward_ready ? 'spremna' : 'nije spremna'}
                   {lojalnost?.aktivan ? (
                     <span>
                       {' '}· Svaki dolazak dodaje oko {loyaltyStepPercent}% do nagrade ({loyaltyRewardLabel} na svaki {lojalnost.svaki_koji}. dolazak).
@@ -615,7 +615,7 @@ export default function ClientProfileView({
                       background: bgSekundarna,
                     }}
                   >
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#f5f0e8', marginBottom: '10px' }}>Izmena termina</div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#f5f0e8', marginBottom: '10px' }}>Izmjena termina</div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
                       <div>
                         <label style={{ fontSize: '10px', color: 'rgba(245,240,232,.45)', display: 'block', marginBottom: '4px' }}>DATUM</label>
@@ -636,7 +636,7 @@ export default function ClientProfileView({
                         />
                       </div>
                       <div>
-                        <label style={{ fontSize: '10px', color: 'rgba(245,240,232,.45)', display: 'block', marginBottom: '4px' }}>VREME</label>
+                        <label style={{ fontSize: '10px', color: 'rgba(245,240,232,.45)', display: 'block', marginBottom: '4px' }}>VRIJEME</label>
                         <input
                           type="time"
                           value={terminEdit.vrijeme}
@@ -832,7 +832,7 @@ export default function ClientProfileView({
                                   cursor: 'pointer',
                                 }}
                               >
-                                Izmeni
+                                Izmijeni
                               </button>
                               <button
                                 type="button"

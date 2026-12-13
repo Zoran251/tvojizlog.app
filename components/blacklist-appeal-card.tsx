@@ -23,7 +23,7 @@ function nivoLabel(nivo?: number | null): string {
 function razlogLabel(razlog?: string | null): string {
   if (razlog === 'nije_dosao') return 'Nedolazak na zakazani termin'
   if (razlog === 'ponovljeno_kasno_otkazivanje') return 'Ponovljeno kasno otkazivanje termina'
-  if (razlog === 'kasno_otkazivanje') return 'Kasno otkazivanje (manje od 30 min pre termina)'
+  if (razlog === 'kasno_otkazivanje') return 'Kasno otkazivanje (manje od 30 min prije termina)'
   if (razlog === 'salon_rucno') return 'Ručna blokada od strane salona'
   return razlog || 'Kršenje pravila zakazivanja'
 }

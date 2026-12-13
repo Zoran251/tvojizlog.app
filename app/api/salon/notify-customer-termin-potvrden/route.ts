@@ -32,7 +32,7 @@ function getUserClient(authToken: string) {
 export async function POST(request: Request) {
   const rl = await rateLimitByIpDistributed(request, 'salon-notify-customer-confirm', { maxRequests: 40, windowMs: 60_000 })
   if (!rl.ok) {
-    return NextResponse.json({ error: 'Previše zahteva. Pokušajte za minut.' }, { status: 429 })
+    return NextResponse.json({ error: 'Previše zahtjeva. Pokušajte za minut.' }, { status: 429 })
   }
 
   const { ok: envOk } = getPublicSupabaseEnv()
@@ -56,14 +56,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Nevažeća sesija.' }, { status: 401 })
   }
   if (getAppRole(user) === 'customer') {
-    return NextResponse.json({ error: 'Samo nalog salona može poslati ovo obaveštenje.' }, { status: 403 })
+    return NextResponse.json({ error: 'Samo nalog salona može poslati ovo obavještenje.' }, { status: 403 })
   }
 
   let body: { termin_id?: string }
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'JSON telo nije važeće.' }, { status: 400 })
+    return NextResponse.json({ error: 'JSON tijelo nije važeće.' }, { status: 400 })
   }
 
   const terminId = typeof body.termin_id === 'string' ? body.termin_id.trim() : ''
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          'Termin još nije označen kao potvrđen u bazi. Osvežite stranicu i pokušajte ponovo, ili potvrdite termin pa ponovo pošaljite obaveštenje.',
+          'Termin još nije označen kao potvrđen u bazi. Osvježite stranicu i pokušajte ponovo, ili potvrdite termin pa ponovo pošaljite obavještenje.',
       },
       { status: 409 },
     )
@@ -197,7 +197,7 @@ export async function POST(request: Request) {
       `Salon "${salonNaziv}" je potvrdio vaš termin.`,
       '',
       ...(uslugaNaziv ? [`Usluga: ${uslugaNaziv}`] : []),
-      `Datum i vreme: ${when}`,
+      `Datum i vrijeme: ${when}`,
       '',
       upozorenjeCrnaLista,
       '',
@@ -212,7 +212,7 @@ export async function POST(request: Request) {
     emailSent = Boolean(r.ok && !r.skipped)
     emailSkipped = Boolean(r.skipped)
     if (!r.ok && !r.skipped) {
-      emailError = r.error || 'Slanje mejla nije uspelo.'
+      emailError = r.error || 'Slanje mejla nije uspjelo.'
     }
   } else {
     emailSkipped = true

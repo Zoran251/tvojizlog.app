@@ -399,7 +399,7 @@ export default function DemoDashboard() {
           <div style={{ flex: 1 }} />
           <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'rgba(212,175,55,.06)', border: `0.5px solid ${goldBorder}`, marginTop: '12px' }}>
             <div style={{ fontSize: '11px', color: muted, marginBottom: '4px' }}>PLAN</div>
-            <div style={{ fontSize: '13px', color: gold, fontWeight: 500 }}>Pro · 29,99 €/mes</div>
+            <div style={{ fontSize: '13px', color: gold, fontWeight: 500 }}>Pro · 29,99 €/mj</div>
           </div>
         </aside>
 

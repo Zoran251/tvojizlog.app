@@ -29,7 +29,7 @@ export const SLIDES: SlideData[] = [
   },
   {
     id: 2,
-    phase: 'SVAKE NEDELJE',
+    phase: 'SVAKE NEDJELJE',
     bg: 'radial-gradient(ellipse at 45% 55%, #1f1200 0%, #070707 68%)',
     accent: '#e67e22',
     accentGlow: 'rgba(230,126,34,0.22)',
@@ -65,7 +65,7 @@ export const SLIDES: SlideData[] = [
     accentGlow: 'rgba(212,175,55,0.22)',
     headline: 'Salon Pro.\nRadi dok ti se odmaraš.',
     body: 'Klijenti zakazuju sami 24/7. Podsjetnici idu automatski. Lager se prati u realnom vremenu. Ti samo uživaš u poslu.',
-    sub: 'QR kod · Online booking · Email obaveštenja · Analitika',
+    sub: 'QR kod · Online booking · Email obavještenja · Analitika',
   },
   {
     id: 6,

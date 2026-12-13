@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     })
 
     if (rpcError) {
-      const msg = rpcError.message || 'Povezivanje nije uspelo.'
+      const msg = rpcError.message || 'Povezivanje nije uspjelo.'
       const isConflict = /drugim nalogom/i.test(msg)
       console.error('[clients/link] RPC error:', msg)
       return NextResponse.json(

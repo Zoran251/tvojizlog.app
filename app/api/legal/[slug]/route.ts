@@ -30,7 +30,7 @@ export async function GET(
 
   if (error) {
     console.error('[legal] query error:', error.message)
-    return NextResponse.json({ error: 'Učitavanje stranice nije uspelo.' }, { status: 400 })
+    return NextResponse.json({ error: 'Učitavanje stranice nije uspjelo.' }, { status: 400 })
   }
 
   if (!data) {

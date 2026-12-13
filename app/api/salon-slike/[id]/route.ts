@@ -70,7 +70,7 @@ export async function DELETE(request: Request, context: RouteCtx) {
 
     if (delErr) {
       console.error('[salon-slike] delete error:', delErr.message)
-      return NextResponse.json({ error: 'Brisanje slike nije uspelo.' }, { status: 500 })
+      return NextResponse.json({ error: 'Brisanje slike nije uspjelo.' }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })

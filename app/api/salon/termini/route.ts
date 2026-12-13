@@ -114,7 +114,7 @@ function checkSalonWorkingHours(
 export async function POST(request: Request) {
   const rl = await rateLimitByIpDistributed(request, 'salon-manual-termin', { maxRequests: 60, windowMs: 60_000 })
   if (!rl.ok) {
-    return NextResponse.json({ error: 'Previše zahteva. Pokušajte ponovo za minut.' }, { status: 429 })
+    return NextResponse.json({ error: 'Previše zahtjeva. Pokušajte ponovo za minut.' }, { status: 429 })
   }
 
   const { ok: envOk } = getPublicSupabaseEnv()
@@ -156,7 +156,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Neispravan format zahteva.' }, { status: 400 })
+    return NextResponse.json({ error: 'Neispravan format zahtjeva.' }, { status: 400 })
   }
 
   const srv = getServerSupabaseClient()
@@ -280,7 +280,7 @@ export async function POST(request: Request) {
   const datumVrijemeUtc = naivniBelgradDatumVremeUUtcIso(rawDatumVrijeme) ?? rawDatumVrijeme
   const parsedDate = new Date(datumVrijemeUtc)
   if (Number.isNaN(parsedDate.getTime())) {
-    return NextResponse.json({ error: 'Datum ili vreme termina nije ispravno.' }, { status: 400 })
+    return NextResponse.json({ error: 'Datum ili vrijeme termina nije ispravno.' }, { status: 400 })
   }
 
   const datumKey = datumKljucBelgrad(datumVrijemeUtc)
@@ -315,7 +315,7 @@ export async function POST(request: Request) {
 
   if (dayErr) {
     console.error('[salon/termini] greška pri proveri zauzetih termina:', dayErr.message)
-    return NextResponse.json({ error: 'Provera zauzetih termina nije uspela.' }, { status: 500 })
+    return NextResponse.json({ error: 'Provjera zauzetih termina nije uspjela.' }, { status: 500 })
   }
 
   const sameDayAppointments = (dayAppointments || []).filter(
@@ -350,7 +350,7 @@ export async function POST(request: Request) {
 
     if (sameStaff || unassignedConflict || noStaffModeConflict) {
       return NextResponse.json(
-        { error: 'Izabrani termin se preklapa sa postojećim terminom u bazi. Osvežite i izaberite drugi slobodan termin.' },
+        { error: 'Izabrani termin se preklapa sa postojećim terminom u bazi. Osvježite i izaberite drugi slobodan termin.' },
         { status: 409 }
       )
     }

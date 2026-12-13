@@ -186,7 +186,7 @@ export function Scene2() {
 export function Scene3() {
   const notes = [
     { top: '10%', left: '5%', rot: -14, text: '14:30 Ana' },
-    { top: '18%', left: '58%', rot: 9, text: 'Sreda??' },
+    { top: '18%', left: '58%', rot: 9, text: 'Srijeda??' },
     { top: '32%', left: '3%', rot: 6, text: '15h ✓' },
     { top: '8%', left: '32%', rot: -5, text: 'POZOVI!' },
     { top: '48%', left: '65%', rot: -11, text: 'Bojenje' },
@@ -390,7 +390,7 @@ export function Scene5() {
         <line x1="198" y1="152" x2="248" y2="128" stroke={`${GOLD}44`} strokeWidth="11" strokeLinecap="round" />
       </svg>
 
-      {['📱 QR booking', '📅 24/7 termini', '💬 Auto obaveštenja', '📊 Analitika'].map((label, i) => (
+      {['📱 QR booking', '📅 24/7 termini', '💬 Auto obavještenja', '📊 Analitika'].map((label, i) => (
         <motion.div
           key={label}
           initial={{ opacity: 0, x: i % 2 === 0 ? -20 : 20 }}

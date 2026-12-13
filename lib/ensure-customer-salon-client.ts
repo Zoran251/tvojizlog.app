@@ -105,7 +105,7 @@ export async function ensureSalonClientForCustomer(
   })
 
   if (rpcErr) {
-    const msg = rpcErr.message || 'Povezivanje sa salonom nije uspelo.'
+    const msg = rpcErr.message || 'Povezivanje sa salonom nije uspjelo.'
     const status = /drugim nalogom/i.test(msg) ? 409 : /does not exist/i.test(msg) ? 503 : 400
     return { ok: false, error: msg, status }
   }
@@ -113,7 +113,7 @@ export async function ensureSalonClientForCustomer(
   const second = await fetchSalonClientByAuth(userClient, salonId, user.id)
   if (second.error) return { ok: false, error: second.error.message, status: 500 }
   if (!second.data) {
-    return { ok: false, error: 'Klijent nije pronađen posle povezivanja sa salonom.', status: 500 }
+    return { ok: false, error: 'Klijent nije pronađen poslije povezivanja sa salonom.', status: 500 }
   }
   return { ok: true, client: second.data }
 }

@@ -288,11 +288,11 @@ async function posaljiEmailNoviTermin(params: {
       `Telefon: ${params.telefon}`,
       ...(params.klijentEmail ? [`Email klijenta: ${params.klijentEmail}`] : []),
       ...(uslugaNaziv ? [`Usluga: ${uslugaNaziv}`] : []),
-      `Datum i vreme: ${when}`,
+      `Datum i vrijeme: ${when}`,
       ...(params.napomena ? [`Napomena: ${params.napomena}`] : []),
       ...(params.terminId ? [`ID termina: ${params.terminId}`] : []),
       '',
-      'Proverite dashboard.',
+      'Provjerite dashboard.',
     ]
     await sendSalonAdminEmail({
       subject: `SalonPro: novi termin — ${salonNaziv}`,
@@ -401,11 +401,11 @@ async function posaljiEmailKorisnikuNakonZakazivanja(params: {
     const text = [
       `Poštovani/a ${params.ime},`,
       '',
-      'Primili smo vaš zahtev za termin.',
+      'Primili smo vaš zahtjev za termin.',
       '',
       `Salon: ${salonNaziv}`,
       ...(uslugaNaziv ? [`Usluga: ${uslugaNaziv}`] : []),
-      `Datum i vreme: ${when}`,
+      `Datum i vrijeme: ${when}`,
       '',
       'Kada salon potvrdi termin, dobićete još jednu poruku na ovu adresu.',
       '',
@@ -413,7 +413,7 @@ async function posaljiEmailKorisnikuNakonZakazivanja(params: {
     ].join('\n')
     await sendTransactionalEmail({
       to,
-      subject: `SalonPro: zahtev za termin — ${salonNaziv}`,
+      subject: `SalonPro: zahtjev za termin — ${salonNaziv}`,
       text,
     })
   } catch (err) {
@@ -426,7 +426,7 @@ export async function POST(request: Request) {
     const rl = await rateLimitByIpDistributed(request, 'termini-post', { maxRequests: 30, windowMs: 60_000 })
     if (!rl.ok) {
       return NextResponse.json(
-        { error: 'Previše zahteva. Pokušajte ponovo za minut.' },
+        { error: 'Previše zahtjeva. Pokušajte ponovo za minut.' },
         { status: 429 }
       )
     }
@@ -554,7 +554,7 @@ export async function POST(request: Request) {
         {
           error: missingFn
             ? 'Baza nije ažurirana. Kontaktirajte administratora.'
-            : 'Povezivanje kupca sa salonom nije uspelo.',
+            : 'Povezivanje kupca sa salonom nije uspjelo.',
         },
         { status: 500 }
       )
@@ -562,7 +562,7 @@ export async function POST(request: Request) {
 
     const clientId = typeof clientIdRaw === 'string' ? clientIdRaw : null
     if (!clientId) {
-      return NextResponse.json({ error: 'Neuspešno povezivanje kupca sa salonom.' }, { status: 500 })
+      return NextResponse.json({ error: 'Neuspješno povezivanje kupca sa salonom.' }, { status: 500 })
     }
 
     const uslugaIdZaObavestenje =
@@ -699,7 +699,7 @@ export async function POST(request: Request) {
     const biz = classifyTerminPoslovnaGreška(bookingRpcError.message)
     if (biz === 'radno') {
       return NextResponse.json(
-        { error: 'Salon ne radi u izabrano vreme ili je zatvoren tog dana. Izaberite drugi termin.' },
+        { error: 'Salon ne radi u izabrano vrijeme ili je zatvoren tog dana. Izaberite drugi termin.' },
         { status: 409 }
       )
     }
@@ -799,7 +799,7 @@ export async function POST(request: Request) {
       const legacyBiz = classifyTerminPoslovnaGreška(legacyBookingError.message)
       if (legacyBiz === 'radno') {
         return NextResponse.json(
-          { error: 'Salon ne radi u izabrano vreme ili je zatvoren tog dana. Izaberite drugi termin.' },
+          { error: 'Salon ne radi u izabrano vrijeme ili je zatvoren tog dana. Izaberite drugi termin.' },
           { status: 409 }
         )
       }
@@ -825,7 +825,7 @@ export async function POST(request: Request) {
       {
         error: isMissingRpcFunction(bookingRpcError.message)
           ? 'Baza nije ažurirana. Kontaktirajte administratora.'
-          : 'Zakazivanje termina nije uspelo.',
+          : 'Zakazivanje termina nije uspjelo.',
       },
       { status: isMissingRpcFunction(bookingRpcError.message) ? 503 : 500 }
     )
@@ -838,7 +838,7 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const rl = await rateLimitByIpDistributed(request, 'termini-get', { maxRequests: 60, windowMs: 60_000 })
   if (!rl.ok) {
-    return NextResponse.json({ error: 'Previše zahteva.' }, { status: 429 })
+    return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
   }
 
   const supabase = getAnonSupabaseClient()
@@ -866,7 +866,7 @@ export async function GET(request: Request) {
     const termin_id = termin_id_raw && isUuid(termin_id_raw) ? termin_id_raw.trim() : null
 
     if (!termin_id && (!ime || !telefon || !datum_vrijeme)) {
-      return NextResponse.json({ error: 'Nedostaju podaci za proveru statusa termina.' }, { status: 400 })
+      return NextResponse.json({ error: 'Nedostaju podaci za provjeru statusa termina.' }, { status: 400 })
     }
 
     const datumNorm =
@@ -891,7 +891,7 @@ export async function GET(request: Request) {
         {
           error: missingFn
             ? 'Baza nije ažurirana. Kontaktirajte administratora.'
-            : 'Provera statusa termina nije uspela.',
+            : 'Provjera statusa termina nije uspjela.',
         },
         { status: missingFn ? 503 : 500 }
       )
@@ -939,7 +939,7 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error('[termini] GET owner query error:', error.message)
-      return NextResponse.json({ error: 'Učitavanje termina nije uspelo.' }, { status: 500 })
+      return NextResponse.json({ error: 'Učitavanje termina nije uspjelo.' }, { status: 500 })
     }
     return NextResponse.json({ termini: data || [] })
   }
@@ -966,7 +966,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('[termini] GET client query error:', error.message)
-    return NextResponse.json({ error: 'Učitavanje termina nije uspelo.' }, { status: 500 })
+    return NextResponse.json({ error: 'Učitavanje termina nije uspjelo.' }, { status: 500 })
   }
   return NextResponse.json({ termini: data || [] })
 }

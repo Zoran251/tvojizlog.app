@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('[recenzije] GET error:', error.message)
-    return NextResponse.json({ error: 'Učitavanje recenzija nije uspelo.' }, { status: 500 })
+    return NextResponse.json({ error: 'Učitavanje recenzija nije uspjelo.' }, { status: 500 })
   }
 
   return NextResponse.json({ recenzije: data || [] })
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('[recenzije] upsert error:', error.message)
-      return NextResponse.json({ error: 'Slanje recenzije nije uspelo.' }, { status: 500 })
+      return NextResponse.json({ error: 'Slanje recenzije nije uspjelo.' }, { status: 500 })
     }
 
     return NextResponse.json({ recenzija: data })

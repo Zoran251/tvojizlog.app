@@ -109,7 +109,7 @@ export default function PrivacyPage() {
           Pravila privatnosti
         </h1>
         <p style={{ color: 'rgba(245,240,232,0.45)', marginBottom: '36px', fontSize: '14px' }}>
-          Verzija 3 · Poslednje ažuriranje: 8. decembar 2026.
+          Verzija 3 · Posljednje ažuriranje: 8. decembar 2026.
         </p>
 
         <div
@@ -120,7 +120,7 @@ export default function PrivacyPage() {
             padding: 'clamp(24px, 5vw, 48px)',
           }}
         >
-          <Section title="1. Operator platforme i teritorijalna primena">
+          <Section title="1. Operator platforme i teritorijalna primjena">
             <p>
               Platformu <strong>Salon Pro</strong> („mi“, „platforma“) razvija i održava osnivač platforme kao fizičko
               lice za potrebe salona i njihovih klijenata prvenstveno na tržištu <strong>Republike Srbije</strong> i{' '}
@@ -140,18 +140,18 @@ export default function PrivacyPage() {
 
           <Section title="2. Obuhvat i uloge u obradi podataka">
             <p>
-              Ova Pravila privatnosti odnose se na sve delove platforme Salon Pro: početnu prezentaciju i kontakt formu,
+              Ova Pravila privatnosti odnose se na sve dijelove platforme Salon Pro: početnu prezentaciju i kontakt formu,
               kontrolnu tablu za vlasnike salona (Dashboard), javne stranice salona za online zakazivanje, korisnički
-              portal za kupce, kao i prateća obaveštenja i administrativne alate.
+              portal za kupce, kao i prateća obavještenja i administrativne alate.
             </p>
             <BulletList
               items={[
                 <>
-                  <strong>Podaci vlasnika salona i posetilaca platforme</strong>: Salon Pro nastupa kao{' '}
+                  <strong>Podaci vlasnika salona i posjetilaca platforme</strong>: Salon Pro nastupa kao{' '}
                   <strong>rukovalac (kontrolor)</strong> podataka.
                 </>,
                 <>
-                  <strong>Podaci klijenata pojedinačnog salona</strong> (zakazani termini, beleške, lojalnost u okviru tog
+                  <strong>Podaci klijenata pojedinačnog salona</strong> (zakazani termini, bilješke, lojalnost u okviru tog
                   salona): vlasnik salona je <strong>rukovalac (kontrolor)</strong>, dok je Salon Pro tehnički{' '}
                   <strong>obrađivač (procesor)</strong> podataka.
                 </>,
@@ -159,7 +159,7 @@ export default function PrivacyPage() {
                   <strong>Jedinstveni nalog kupca i zaštita od zloupotreba</strong>: Salon Pro upravlja jedinstvenim
                   kupac-nalogom za prijavu kod više salona i mehanizmom zaštite od zloupotreba termina (crna lista).
                   Saloni imaju uvid <strong>isključivo u sopstvene blokirane klijente</strong> — podaci o blokiranim
-                  kupcima ne dele se između različitih salona.
+                  kupcima ne dijele se između različitih salona.
                 </>,
               ]}
             />
@@ -174,11 +174,11 @@ export default function PrivacyPage() {
                   salona, lozinka (isključivo u kriptografski heširanom obliku), podaci o sesiji i MFA verifikaciji.
                 </>,
                 <>
-                  <strong>Profil i podešavanja salona</strong>: javni link (slug), adresa, radno vreme po danima, opcija
+                  <strong>Profil i podešavanja salona</strong>: javni link (slug), adresa, radno vrijeme po danima, opcija
                   automatske potvrde termina, logo, brend boje, opis i galerija fotografija radova.
                 </>,
                 <>
-                  <strong>Poslovna evidencija</strong>: cenovnik i opis usluga (uključujući valutu i opcione fotografije),
+                  <strong>Poslovna evidencija</strong>: cjenovnik i opis usluga (uključujući valutu i opcione fotografije),
                   spisak zaposlenih (ime, uloga, opciona fotografija), lager i normativi potrošnje materijala po usluzi,
                   evidencija rashoda i analitika prihoda/profita.
                 </>,
@@ -194,23 +194,23 @@ export default function PrivacyPage() {
               items={[
                 <>
                   <strong>Profil i zakazivanje</strong>: ime i prezime, broj telefona, opciona email adresa, napomena uz
-                  termin, izabrana usluga, izabrani zaposleni, datum i vreme termina, status termina i istorija izmena
+                  termin, izabrana usluga, izabrani zaposleni, datum i vrijeme termina, status termina i istorija izmjena
                   ili otkazivanja.
                 </>,
                 <>
-                  <strong>Program lojalnosti i recenzije</strong>: broj potvrđenih poseta i napredak ka nagradi (odvojeno
-                  za svaki salon), ocene (1–5), komentari i odgovori salona na recenzije.
+                  <strong>Program lojalnosti i recenzije</strong>: broj potvrđenih posjeta i napredak ka nagradi (odvojeno
+                  za svaki salon), ocjene (1–5), komentari i odgovori salona na recenzije.
                 </>,
                 <>
                   <strong>Zaštita termina (postepena crna lista i žalbe)</strong>: broj telefona, ime (opciono), razlog
                   unosa (nedolazak na termin, vrlo kasno otkazivanje ili ručni unos od strane salona), nivo i rok trajanja
-                  blokade (1. prekršaj: 7 dana; 2. prekršaj: 1 mesec; 3. prekršaj: trajna blokada), kao i eventualni
+                  blokade (1. prekršaj: 7 dana; 2. prekršaj: 1 mjesec; 3. prekršaj: trajna blokada), kao i eventualni
                   tekst žalbe upućene administratoru.
                 </>,
               ]}
             />
 
-            <SubTitle>Od posetilaca i kontakt forme</SubTitle>
+            <SubTitle>Od posjetilaca i kontakt forme</SubTitle>
             <BulletList
               items={[
                 <>
@@ -218,9 +218,9 @@ export default function PrivacyPage() {
                   početnoj stranici.
                 </>,
                 <>
-                  <strong>Tehnički i bezbednosni podaci</strong>: IP adresa (isključivo za zaštitu od prekomernih
-                  zahteva — rate limiting), user agent, revizioni logovi bezbednosnih događaja i pretplate za push
-                  obaveštenja (Web Push subscription / FCM token).
+                  <strong>Tehnički i bezbjednosni podaci</strong>: IP adresa (isključivo za zaštitu od prekomjernih
+                  zahtjeva — rate limiting), user agent, revizioni logovi bezbjednosnih događaja i pretplate za push
+                  obavještenja (Web Push subscription / FCM token).
                 </>,
               ]}
             />
@@ -231,19 +231,19 @@ export default function PrivacyPage() {
               items={[
                 <>
                   <strong>Izvršenje ugovora (član 6.1.b)</strong>: registracija naloga, održavanje javne stranice salona,
-                  zakazivanje, izmena i potvrda termina, vođenje evidencije usluga, osoblja, lagera i lojalnosti.
+                  zakazivanje, izmjena i potvrda termina, vođenje evidencije usluga, osoblja, lagera i lojalnosti.
                 </>,
                 <>
                   <strong>Zakonska obaveza (član 6.1.c)</strong>: ispunjavanje poreskih, računovodstvenih i zakonskih
-                  obaveza kada postoje komercijalne transakcije ili zvanični zahtevi nadležnih organa.
+                  obaveza kada postoje komercijalne transakcije ili zvanični zahtjevi nadležnih organa.
                 </>,
                 <>
-                  <strong>Legitimni interes (član 6.1.f)</strong>: bezbednost platforme, sprečavanje lažnih rezervacija i
-                  zloupotreba (crna lista, rate limiting, audit log), poslovna analitika za vlasnike salona i unapređenje
+                  <strong>Legitimni interes (član 6.1.f)</strong>: bezbjednost platforme, sprječavanje lažnih rezervacija i
+                  zloupotreba (crna lista, rate limiting, audit log), poslovna analitika za vlasnike salona i unaprjeđenje
                   stabilnosti aplikacije.
                 </>,
                 <>
-                  <strong>Pristanak (član 6.1.a)</strong>: slanje push obaveštenja u pregledaču ili na uređaju (isključivo
+                  <strong>Pristanak (član 6.1.a)</strong>: slanje push obavještenja u pregledaču ili na uređaju (isključivo
                   kada korisnik sam klikne i odobri dozvolu) i objava recenzije ili komunikacija putem kontakt forme.
                 </>,
               ]}
@@ -255,16 +255,16 @@ export default function PrivacyPage() {
               items={[
                 <>Prikaz ponude salona, slobodnih termina u realnom vremenu i omogućavanje zakazivanja.</>,
                 <>
-                  Slanje potvrda, izmena, otkazivanja i automatskih podsetnika pred termin (oko 1 sat pre termina) putem
-                  obaveštenja u aplikaciji, Web Push / FCM poruka i transakcijskih emailova.
+                  Slanje potvrda, izmjena, otkazivanja i automatskih podsjetnika pred termin (oko 1 sat prije termina) putem
+                  obavještenja u aplikaciji, Web Push / FCM poruka i transakcijskih emailova.
                 </>,
                 <>
                   Automatsko umanjenje stanja lagera pri potvrdi termina (kada je normativ podešen), obračun prihoda,
-                  rashoda, profita i učinka po zaposlenima i vernim klijentima.
+                  rashoda, profita i učinka po zaposlenima i vjernim klijentima.
                 </>,
                 <>
-                  Obračun lojalnosti po pojedinačnom salonu uz jedinstveni nalog kupca, primenu postepenih pravila zaštite
-                  od kasnog otkazivanja ili nedolaska (7 dana → 1 mesec → trajno), mogućnost da salon ukloni blokadu
+                  Obračun lojalnosti po pojedinačnom salonu uz jedinstveni nalog kupca, primjenu postepenih pravila zaštite
+                  od kasnog otkazivanja ili nedolaska (7 dana → 1 mjesec → trajno), mogućnost da salon ukloni blokadu
                   svog klijenta i obradu žalbi kupaca od strane administratora na svakom nivou blokade.
                 </>,
                 <>Generisanje QR koda za javnu stranicu salona (lokalno u pregledaču, bez slanja podataka trećim licima).</>,
@@ -274,7 +274,7 @@ export default function PrivacyPage() {
 
           <Section title="6. Treće strane (obrađivači) i buduće kartično plaćanje">
             <p>
-              Podatke ne prodajemo niti iznajmljujemo. Tehničku obradu poveravamo isključivo sledećim pouzdanim
+              Podatke ne prodajemo niti iznajmljujemo. Tehničku obradu povjeravamo isključivo sljedećim pouzdanim
               partnerima i servisima u skladu sa ugovorima o obradi podataka (DPA):
             </p>
             <BulletList
@@ -285,18 +285,18 @@ export default function PrivacyPage() {
                 </>,
                 <>
                   <strong>Cloud hosting infrastruktura (Vercel)</strong> — izvršavanje aplikacije, server-side API ruta
-                  i zakazanih podsetnika (cron poslovi).
+                  i zakazanih podsjetnika (cron poslovi).
                 </>,
                 <>
-                  <strong>Resend</strong> — isporuka transakcijskih emailova i obaveštenja iz kontakt forme.
+                  <strong>Resend</strong> — isporuka transakcijskih emailova i obavještenja iz kontakt forme.
                 </>,
                 <>
-                  <strong>Web Push (VAPID) i Firebase Cloud Messaging (Google FCM)</strong> — isporuka push obaveštenja u
+                  <strong>Web Push (VAPID) i Firebase Cloud Messaging (Google FCM)</strong> — isporuka push obavještenja u
                   pregledaču i na uređajima za korisnike koji su dali pristanak.
                 </>,
                 <>
-                  <strong>Twilio (WhatsApp)</strong> — opciona hitna obaveštenja administratoru ili salonu prilikom
-                  promena ili otkazivanja termina.
+                  <strong>Twilio (WhatsApp)</strong> — opciona hitna obavještenja administratoru ili salonu prilikom
+                  promjena ili otkazivanja termina.
                 </>,
                 <>
                   <strong>Google Maps Embed</strong> — prikaz mape lokacije na javnoj stranici salona kada salon upiše
@@ -307,7 +307,7 @@ export default function PrivacyPage() {
                   trenutku <strong>nije aktivirano</strong> jer osnivač platforme kao fizičko lice razmatra održiv i
                   zakonit model monetizacije i naplate. Kada online kartično plaćanje bude uvedeno (npr. putem
                   licenciranog PCI-DSS procesora plaćanja kao što je Stripe ili ovlašćenog lokalnog PSP partnera),
-                  platne kartice će se obrađivati direktno kod procesora — <strong>Salon Pro nikada neće videti,
+                  platne kartice će se obrađivati direktno kod procesora — <strong>Salon Pro nikada neće vidjeti,
                   obrađivati niti čuvati brojeve platnih kartica, CVV kodove niti bankovne podatke</strong>.
                 </>,
               ]}
@@ -317,7 +317,7 @@ export default function PrivacyPage() {
           <Section title="7. Međunarodni prenosi podataka">
             <p>
               Primarna infrastruktura baze podataka nalazi se u okviru Evropskog ekonomskog prostora (EU) ili kod
-              dobavljača koji obezbeđuju Standardne ugovorne klauzule (SCC) i adekvatne tehničke mere zaštite u skladu
+              dobavljača koji obezbjeđuju Standardne ugovorne klauzule (SCC) i adekvatne tehničke mjere zaštite u skladu
               sa GDPR-om i lokalnim propisima Srbije i BiH.
             </p>
           </Section>
@@ -334,11 +334,11 @@ export default function PrivacyPage() {
                   skladu sa važećim poreskim i računovodstvenim propisima (do 5 godina).
                 </>,
                 <>
-                  <strong>Revizioni i bezbednosni logovi</strong>: do 12 meseci radi zaštite od zloupotreba i analize
+                  <strong>Revizioni i bezbjednosni logovi</strong>: do 12 mjeseci radi zaštite od zloupotreba i analize
                   incidenata.
                 </>,
                 <>
-                  <strong>Automatske sigurnosne kopije (backup)</strong>: rotiraju se ciklično u okviru infrastructure
+                  <strong>Automatske sigurnosne kopije (backup)</strong>: rotiraju se ciklično u okviru infrastrukture
                   baze podataka (do 30 dana).
                 </>,
               ]}
@@ -349,30 +349,30 @@ export default function PrivacyPage() {
             <p>
               U skladu sa važećim propisima u Republici Srbiji, Bosni i Hercegovini i GDPR-om (članovi 15–22), imate pravo
               na pristup podacima, ispravku netačnih podataka, brisanje („pravo na zaborav“), ograničenje obrade,
-              prenosivost podataka, ljudsku proveru odluke i prigovor na obradu zasnovanu na legitimnom interesu, kao i
-              opoziv datog pristanka za push obaveštenja u bilo kom trenutku.
+              prenosivost podataka, ljudsku provjeru odluke i prigovor na obradu zasnovanu na legitimnom interesu, kao i
+              opoziv datog pristanka za push obavještenja u bilo kom trenutku.
             </p>
             <p style={{ marginTop: '10px' }}>
-              U slučaju blokade naloga (1. nivo – 7 dana, 2. nivo – 1 mesec ili 3. nivo – trajna blokada), kupac na
+              U slučaju blokade naloga (1. nivo – 7 dana, 2. nivo – 1 mjesec ili 3. nivo – trajna blokada), kupac na
               svakom nivou ima direktno pravo da u aplikaciji podnese <strong>žalbu administratoru</strong> radi ljudske
-              provere i eventualnog brisanja blokade, a i sam salon može u svakom trenutku ukloniti blokadu svog
-              klijenta. Zahteve u vezi sa terminima možete uputiti direktno salonu ili nama na{' '}
+              provjere i eventualnog brisanja blokade, a i sam salon može u svakom trenutku ukloniti blokadu svog
+              klijenta. Zahtjeve u vezi sa terminima možete uputiti direktno salonu ili nama na{' '}
               <a href="mailto:privacy@salonpro.com" style={{ color: GOLD }}>
                 privacy@salonpro.com
               </a>
               , a mi ćemo odgovoriti u roku od najkasnije 30 dana. Takođe imate pravo podnošenja pritužbe nadležnom
-              nadzornom organu (Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti u Srbiji,
-              Agenciji za zaštitu ličnih podataka u BiH ili nadležnom telu u EU).
+              nadzornom organu (Povjereniku za informacije od javnog značaja i zaštitu podataka o ličnosti u Srbiji,
+              Agenciji za zaštitu ličnih podataka u BiH ili nadležnom tijelu u EU).
             </p>
           </Section>
 
-          <Section title="10. Bezbednosne mere">
+          <Section title="10. Bezbjednosne mjere">
             <BulletList
               items={[
-                <>Šifrovani prenos svih podataka putem HTTPS / TLS protokola i bezbednosnih HTTP zaglavlja.</>,
+                <>Šifrovani prenos svih podataka putem HTTPS / TLS protokola i bezbjednosnih HTTP zaglavlja.</>,
                 <>Row Level Security (RLS) politike u bazi tako da svaki salon i kupac pristupa isključivo svojim podacima.</>,
                 <>Kriptografsko heširanje lozinki i sigurno čuvanje serverskih ključeva isključivo na serveru.</>,
-                <>Ograničavanje broja zahteva (rate limiting) i reviziono beleženje osetljivih izmena.</>,
+                <>Ograničavanje broja zahtjeva (rate limiting) i reviziono bilježenje osjetljivih izmjena.</>,
                 <>Enkripcija podataka u mirovanju na nivou baze podataka (AES-256).</>,
               ]}
             />
@@ -386,11 +386,11 @@ export default function PrivacyPage() {
                   prijava i rezervacija ne mogu funkcionisati.
                 </>,
                 <>
-                  <strong>Lokalna memorija pregledača (localStorage)</strong>: pamćenje statusa poslednjeg zahteva za
+                  <strong>Lokalna memorija pregledača (localStorage)</strong>: pamćenje statusa posljednjeg zahtjeva za
                   termin na javnoj stranici salona i stanja prijave radi bržeg učitavanja.
                 </>,
                 <>
-                  <strong>Service Worker</strong>: registruje se isključivo za prijem Web Push obaveštenja kada to
+                  <strong>Service Worker</strong>: registruje se isključivo za prijem Web Push obavještenja kada to
                   korisnik zatraži.
                 </>,
                 <>
@@ -401,19 +401,19 @@ export default function PrivacyPage() {
             />
           </Section>
 
-          <Section title="12. Maloletna lica">
+          <Section title="12. Maloljetna lica">
             <p>
-              Platforma nije namenjena samostalnom korišćenju od strane osoba mlađih od 16 godina. Ukoliko salon unosi
-              podatke maloletnog lica radi pružanja usluge, vlasnik salona je odgovoran za pribavljanje saglasnosti
+              Platforma nije namijenjena samostalnom korištenju od strane osoba mlađih od 16 godina. Ukoliko salon unosi
+              podatke maloljetnog lica radi pružanja usluge, vlasnik salona je odgovoran za pribavljanje saglasnosti
               roditelja ili zakonskog staratelja.
             </p>
           </Section>
 
-          <Section title="13. Izmene pravila i kontakt">
+          <Section title="13. Izmjene pravila i kontakt">
             <p>
               Ova Pravila privatnosti mogu biti povremeno ažurirana kako bi pratila nove funkcionalnosti (uključujući
-              buduće uvođenje platnog procesora) ili zakonske promene. O značajnim izmenama registrovane korisnike
-              obaveštavamo putem emaila ili obaveštenja u aplikaciji, a datum poslednje verzije uvek je istaknut na vrhu
+              buduće uvođenje platnog procesora) ili zakonske promjene. O značajnim izmjenama registrovane korisnike
+              obavještavamo putem emaila ili obavještenja u aplikaciji, a datum posljednje verzije uvijek je istaknut na vrhu
               stranice.
             </p>
             <p style={{ marginTop: '10px' }}>

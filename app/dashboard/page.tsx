@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { supabase, type Database } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
 import { getAppRole } from '@/lib/user-role'
@@ -172,9 +172,10 @@ export default function Dashboard() {
   const [qrLoading, setQrLoading] = useState(false)
   const [qrError, setQrError] = useState('')
   // ...ostatak state-a ostaje isti...
-  const [novaUsluga, setNovaUsluga] = useState({ naziv: '', cijena: '', trajanje: '', opis: '', slika_url: '', valuta: 'RSD' })
-  /** Dva skrivena inputa: nova usluga (uvek cilj „nova”) i postojeća (cilj = id pre klika). */
+  const [novaUsluga, setNovaUsluga] = useState({ naziv: '', cijena: '', trajanje: '', kategorija: '', opis: '', slika_url: '', valuta: 'RSD' })
+  /** Tri skrivena inputa: nova usluga, izmjena usluge i postojeća usluga (cilj = id pre klika). */
   const uslugaSlikaNovaInputRef = useRef<HTMLInputElement>(null)
+  const uslugaSlikaEditInputRef = useRef<HTMLInputElement>(null)
   const uslugaSlikaPostojecaInputRef = useRef<HTMLInputElement>(null)
   const galerijaSlikaInputRef = useRef<HTMLInputElement>(null)
   const [galerijaUploading, setGalerijaUploading] = useState(false)
@@ -188,7 +189,22 @@ export default function Dashboard() {
   const [showNovaUsluga, setShowNovaUsluga] = useState(false)
   const [showNoviLager, setShowNoviLager] = useState(false)
   const [uslugaGreska, setUslugaGreska] = useState('')
+  const [uslugaUspjeh, setUslugaUspjeh] = useState('')
   const [uslugaLoading, setUslugaLoading] = useState(false)
+  const [editingUslugaId, setEditingUslugaId] = useState<string | null>(null)
+  const [editUsluga, setEditUsluga] = useState({
+    naziv: '',
+    cijena: '',
+    trajanje: '',
+    kategorija: '',
+    opis: '',
+    slika_url: '',
+    valuta: 'RSD',
+    aktivan: true,
+  })
+  const [editUslugaLager, setEditUslugaLager] = useState<NovaUslugaLagerItem[]>([])
+  const [editUslugaGreska, setEditUslugaGreska] = useState('')
+  const [editUslugaSaving, setEditUslugaSaving] = useState(false)
   const [lagerGreska, setLagerGreska] = useState('')
   /** Prijem zalihe za već postojeći artikal (ne novi red u tabeli). */
   const [lagerPrijem, setLagerPrijem] = useState<{ lagerId: string | null; kolicina: string }>({
@@ -352,6 +368,18 @@ export default function Dashboard() {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [analitikaKlijentDetaljKljuc])
+
+  useEffect(() => {
+    if (!editingUslugaId || editUslugaSaving) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditingUslugaId(null)
+        setEditUslugaGreska('')
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [editingUslugaId, editUslugaSaving])
 
   useEffect(() => {
     if (!notifMenuOpen) return
@@ -688,7 +716,7 @@ export default function Dashboard() {
         if (notifRes.value.error) {
           const missingTable = /relation .*salon_notifications.* does not exist/i.test(notifRes.value.error.message)
           if (!missingTable) {
-            console.error('[dashboard] Obaveštenja salona:', notifRes.value.error.message, notifRes.value.error)
+            console.error('[dashboard] Obavještenja salona:', notifRes.value.error.message, notifRes.value.error)
           }
         } else {
           setSalonNotifications((notifRes.value.data || []) as SalonNotification[])
@@ -774,7 +802,7 @@ export default function Dashboard() {
           router.push('/login')
         }
       } catch (err) {
-        console.error('Greška pri proveri autentifikacije:', err)
+        console.error('Greška pri provjeri autentifikacije:', err)
         if (!cancelled) router.push('/login')
       }
     })()
@@ -796,7 +824,7 @@ export default function Dashboard() {
       .eq('id', notifId)
       .eq('salon_id', sid)
     if (error) {
-      console.error('[dashboard] Označavanje obaveštenja:', error.message)
+      console.error('[dashboard] Označavanje obavještenja:', error.message)
       return
     }
     setSalonNotifications((prev) => prev.filter((n) => n.id !== notifId))
@@ -945,6 +973,7 @@ export default function Dashboard() {
     const naziv = novaUsluga.naziv.trim()
     const cijena = parseFloat(novaUsluga.cijena.replace(',', '.'))
     const trajanje = parseInt(novaUsluga.trajanje, 10) || 30
+    const kategorija = novaUsluga.kategorija.trim() || null
     const potrosnja = novaUslugaLager
       .map((item) => ({
         lager_id: item.lager_id,
@@ -953,7 +982,7 @@ export default function Dashboard() {
       .filter((item) => item.lager_id && !Number.isNaN(item.kolicina) && item.kolicina > 0)
 
     if (!naziv || Number.isNaN(cijena) || cijena <= 0) {
-      setUslugaGreska('Unesite naziv i ispravnu cenu.')
+      setUslugaGreska('Unesite naziv i ispravnu cijenu.')
       return
     }
     if (novaUslugaLager.length !== potrosnja.length) {
@@ -966,17 +995,18 @@ export default function Dashboard() {
     }
 
     setUslugaGreska('')
+    setUslugaUspjeh('')
     setUslugaLoading(true)
 
     try {
       const { data: { user }, error: userError } = await supabase.auth.getUser()
       if (userError || !user) {
-        setUslugaGreska('Sesija je istekla. Prijavi se ponovo.')
+        setUslugaGreska('Sesija je istekla. Prijavite se ponovo.')
         return
       }
 
       if (!salon?.id) {
-        setUslugaGreska('Salon nije učitan. Osvežite stranicu ili se ponovo prijavite.')
+        setUslugaGreska('Salon nije učitan. Osvježite stranicu ili se ponovo prijavite.')
         return
       }
 
@@ -990,24 +1020,45 @@ export default function Dashboard() {
         slika_url: novaUsluga.slika_url?.trim() || null,
       }
 
+      const fullPayload = {
+        ...basePayload,
+        valuta: novaUsluga.valuta,
+        ...(kategorija ? { kategorija } : {}),
+      }
+
       let { data, error } = await supabase
         .from('usluge')
-        .insert({ ...basePayload, valuta: novaUsluga.valuta })
+        .insert(fullPayload)
         .select()
         .single()
 
-      if (error && /valuta|column .* does not exist|schema cache/i.test(error.message)) {
-        const retry = await supabase
+      if (error && /valuta|kategorija|column .* does not exist|schema cache/i.test(error.message)) {
+        const partialPayload: Database['public']['Tables']['usluge']['Insert'] =
+          /kategorija/i.test(error.message) && !/valuta/i.test(error.message)
+            ? { ...basePayload, valuta: novaUsluga.valuta }
+            : /valuta/i.test(error.message) && !/kategorija/i.test(error.message) && kategorija
+              ? { ...basePayload, kategorija }
+              : basePayload
+        const retryPartial = await supabase
           .from('usluge')
-          .insert(basePayload)
+          .insert(partialPayload)
           .select()
           .single()
-        data = retry.data
-        error = retry.error
+        data = retryPartial.data
+        error = retryPartial.error
+        if (error && /valuta|kategorija|column .* does not exist|schema cache/i.test(error.message)) {
+          const retryBase = await supabase
+            .from('usluge')
+            .insert(basePayload)
+            .select()
+            .single()
+          data = retryBase.data
+          error = retryBase.error
+        }
       }
 
       if (error || !data) {
-        setUslugaGreska(formatSalonFkErrorMessage(error?.message) || 'Dodavanje usluge nije uspelo.')
+        setUslugaGreska(formatSalonFkErrorMessage(error?.message) || 'Dodavanje usluge nije uspjelo.')
         return
       }
 
@@ -1045,9 +1096,11 @@ export default function Dashboard() {
 
       setUsluge((prev) => [...prev, data])
       setUslugaLager((prev) => [...prev, ...novaPotrosnja])
-      setNovaUsluga({ naziv: '', cijena: '', trajanje: '', opis: '', slika_url: '', valuta: 'RSD' })
+      setNovaUsluga({ naziv: '', cijena: '', trajanje: '', kategorija: '', opis: '', slika_url: '', valuta: 'RSD' })
       setNovaUslugaLager([])
       setShowNovaUsluga(false)
+      setUslugaUspjeh('Nova usluga je uspješno dodata!')
+      window.setTimeout(() => setUslugaUspjeh(''), 3500)
     } catch {
       setUslugaGreska('Došlo je do greške. Pokušajte ponovo.')
     } finally {
@@ -1056,9 +1109,218 @@ export default function Dashboard() {
   }
 
   const obrisiUslugu = async (id: string) => {
-    await supabase.from('usluge').delete().eq('id', id)
-    setUsluge(usluge.filter(u => u.id !== id))
+    setUslugaGreska('')
+    let query = supabase.from('usluge').delete().eq('id', id)
+    if (salon?.id) query = query.eq('salon_id', salon.id)
+    const { error } = await query
+    if (error) {
+      setUslugaGreska(error.message || 'Brisanje usluge nije uspjelo.')
+      return
+    }
+    if (editingUslugaId === id) {
+      setEditingUslugaId(null)
+      setEditUslugaGreska('')
+    }
+    setUsluge((prev) => prev.filter((u) => u.id !== id))
     setUslugaLager((prev) => prev.filter((p) => p.usluga_id !== id))
+  }
+
+  const otvoriUredjivanjeUsluge = (u: UslugaRow) => {
+    setEditUslugaGreska('')
+    setUslugaGreska('')
+    setEditingUslugaId(u.id)
+    setEditUsluga({
+      naziv: u.naziv || '',
+      cijena: String(u.cijena ?? ''),
+      trajanje: String(u.trajanje ?? 30),
+      kategorija: u.kategorija || '',
+      opis: u.opis || '',
+      slika_url: u.slika_url || '',
+      valuta: u.valuta || 'RSD',
+      aktivan: (u as { aktivan?: boolean | null }).aktivan !== false,
+    })
+    setEditUslugaLager(
+      uslugaLager
+        .filter((p) => p.usluga_id === u.id)
+        .map((p) => ({ lager_id: p.lager_id, kolicina: String(p.kolicina) })),
+    )
+  }
+
+  const otvoriUslugaSlikuPickerEdit = () => {
+    uslugaSlikaEditInputRef.current?.click()
+  }
+
+  const handleUslugaSlikaFajlEdit = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setEditUslugaGreska('')
+    try {
+      const dataUrl = await fileToUslugaSlikaDataUrl(file)
+      setEditUsluga((prev) => ({ ...prev, slika_url: dataUrl }))
+    } catch (err) {
+      setEditUslugaGreska(err instanceof Error ? err.message : 'Slika nije učitana.')
+    }
+  }
+
+  const sacuvajIzmjenuUsluge = async () => {
+    if (!editingUslugaId) return
+    const naziv = editUsluga.naziv.trim()
+    const cijena = parseFloat(editUsluga.cijena.replace(',', '.'))
+    const trajanje = parseInt(editUsluga.trajanje, 10)
+    const kategorija = editUsluga.kategorija.trim() || null
+    const potrosnja = editUslugaLager
+      .map((item) => ({
+        lager_id: item.lager_id,
+        kolicina: parseFloat(item.kolicina.replace(',', '.')),
+      }))
+      .filter((item) => item.lager_id && !Number.isNaN(item.kolicina) && item.kolicina > 0)
+
+    if (!naziv || Number.isNaN(cijena) || cijena <= 0) {
+      setEditUslugaGreska('Unesite naziv i ispravnu cijenu.')
+      return
+    }
+    if (!Number.isFinite(trajanje) || trajanje <= 0) {
+      setEditUslugaGreska('Unesite ispravno trajanje usluge u minutama.')
+      return
+    }
+    if (editUslugaLager.length !== potrosnja.length) {
+      setEditUslugaGreska('Za svaku stavku lagera izaberite artikal i unesite količinu veću od nule.')
+      return
+    }
+    if (new Set(potrosnja.map((item) => item.lager_id)).size !== potrosnja.length) {
+      setEditUslugaGreska('Isti artikal iz lagera dodajte samo jednom po usluzi.')
+      return
+    }
+
+    setEditUslugaGreska('')
+    setUslugaUspjeh('')
+    setEditUslugaSaving(true)
+
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      if (userError || !user) {
+        setEditUslugaGreska('Sesija je istekla. Prijavite se ponovo.')
+        return
+      }
+      if (!salon?.id) {
+        setEditUslugaGreska('Salon nije učitan. Osvježite stranicu.')
+        return
+      }
+
+      const baseUpdate = {
+        naziv,
+        cijena,
+        trajanje,
+        opis: editUsluga.opis.trim(),
+        aktivan: editUsluga.aktivan,
+        slika_url: editUsluga.slika_url.trim() || null,
+      }
+      const fullUpdate = {
+        ...baseUpdate,
+        valuta: editUsluga.valuta,
+        kategorija,
+      }
+
+      let { data, error } = await supabase
+        .from('usluge')
+        .update(fullUpdate)
+        .eq('id', editingUslugaId)
+        .eq('salon_id', salon.id)
+        .select()
+        .single()
+
+      if (error && /valuta|kategorija|column .* does not exist|schema cache/i.test(error.message)) {
+        const partialUpdate: Database['public']['Tables']['usluge']['Update'] =
+          /kategorija/i.test(error.message) && !/valuta/i.test(error.message)
+            ? { ...baseUpdate, valuta: editUsluga.valuta }
+            : /valuta/i.test(error.message) && !/kategorija/i.test(error.message)
+              ? { ...baseUpdate, kategorija }
+              : baseUpdate
+        const retryPartial = await supabase
+          .from('usluge')
+          .update(partialUpdate)
+          .eq('id', editingUslugaId)
+          .eq('salon_id', salon.id)
+          .select()
+          .single()
+        data = retryPartial.data
+        error = retryPartial.error
+        if (error && /valuta|kategorija|column .* does not exist|schema cache/i.test(error.message)) {
+          const retryBase = await supabase
+            .from('usluge')
+            .update(baseUpdate)
+            .eq('id', editingUslugaId)
+            .eq('salon_id', salon.id)
+            .select()
+            .single()
+          data = retryBase.data
+          error = retryBase.error
+        }
+      }
+
+      if (error || !data) {
+        setEditUslugaGreska(formatSalonFkErrorMessage(error?.message) || 'Čuvanje izmjena usluge nije uspjelo.')
+        return
+      }
+
+      const prethodnaPotrosnja = uslugaLager.filter((p) => p.usluga_id === editingUslugaId)
+      let azuriranaPotrosnja: UslugaLagerConsumption[] = []
+      if (prethodnaPotrosnja.length > 0 || potrosnja.length > 0) {
+        const { error: delErr } = await supabase
+          .from('usluga_lager_potrosnja')
+          .delete()
+          .eq('usluga_id', editingUslugaId)
+          .eq('salon_id', salon.id)
+        if (delErr) {
+          setEditUslugaGreska(
+            /relation .*usluga_lager_potrosnja.* does not exist/i.test(delErr.message)
+              ? 'U Supabase pokrenite migraciju 2026-05-07_service_lager_consumption.sql, pa pokušajte ponovo.'
+              : delErr.message,
+          )
+          return
+        }
+        if (potrosnja.length > 0) {
+          const { data: potrosnjaRows, error: potrosnjaErr } = await supabase
+            .from('usluga_lager_potrosnja')
+            .insert(
+              potrosnja.map((item) => ({
+                salon_id: salon.id,
+                usluga_id: editingUslugaId,
+                lager_id: item.lager_id,
+                kolicina: item.kolicina,
+              })),
+            )
+            .select('id, usluga_id, lager_id, kolicina')
+          if (potrosnjaErr) {
+            setEditUslugaGreska(potrosnjaErr.message)
+            return
+          }
+          azuriranaPotrosnja = (potrosnjaRows || []).map((row) => {
+            const lagerRow = lager.find((l) => l.id === row.lager_id)
+            return {
+              ...row,
+              lager: lagerRow ? { naziv: lagerRow.naziv, jedinica: lagerRow.jedinica } : null,
+            }
+          }) as UslugaLagerConsumption[]
+        }
+        setUslugaLager((prev) => [
+          ...prev.filter((p) => p.usluga_id !== editingUslugaId),
+          ...azuriranaPotrosnja,
+        ])
+      }
+
+      const novaListaUsluga = usluge.map((u) => (u.id === editingUslugaId ? data : u))
+      setUsluge(novaListaUsluga)
+      setTermini((prev) => terminiSaUslugaNazivom(prev, novaListaUsluga))
+      setEditingUslugaId(null)
+      setUslugaUspjeh('Izmjene usluge su uspješno sačuvane!')
+      window.setTimeout(() => setUslugaUspjeh(''), 3500)
+    } catch {
+      setEditUslugaGreska('Došlo je do greške pri čuvanju izmjena.')
+    } finally {
+      setEditUslugaSaving(false)
+    }
   }
 
   const otvoriUslugaSlikuPickerNova = () => {
@@ -1108,7 +1370,7 @@ export default function Dashboard() {
       const updated = updatedRows?.[0]
       if (!updated) {
         setUslugaGreska(
-          'Slika nije sačuvana (baza nije vratila ažuriran red). Proverite da li ste prijavljeni kao vlasnik ovog salona, osvežite stranicu, pa u Supabase proverite migraciju za kolonu slika_url.',
+          'Slika nije sačuvana (baza nije vratila ažuriran red). Provjerite da li ste prijavljeni kao vlasnik ovog salona, osvježite stranicu, pa u Supabase provjerite migraciju za kolonu slika_url.',
         )
         return
       }
@@ -1137,7 +1399,7 @@ export default function Dashboard() {
         return
       }
       if (!clearedRows?.[0]) {
-        setUslugaGreska('Uklanjanje slike nije uspelo. Osvežite stranicu i pokušajte ponovo.')
+        setUslugaGreska('Uklanjanje slike nije uspjelo. Osvježite stranicu i pokušajte ponovo.')
         return
       }
       setUsluge((prev) => prev.map((u) => (u.id === id ? { ...u, slika_url: null } : u)))
@@ -1155,7 +1417,7 @@ export default function Dashboard() {
       return
     }
     if (!salon?.id) {
-      setZaposleniGreska('Salon nije učitan. Osvežite stranicu.')
+      setZaposleniGreska('Salon nije učitan. Osvježite stranicu.')
       return
     }
     const sched = validateEmployeeSchedule(noviZaposleni)
@@ -1319,7 +1581,7 @@ export default function Dashboard() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     if (!salon?.id) {
-      setLagerGreska('Salon nije učitan. Osvežite stranicu.')
+      setLagerGreska('Salon nije učitan. Osvježite stranicu.')
       return
     }
     const kol = parseInt(noviLager.kolicina)
@@ -1348,12 +1610,12 @@ export default function Dashboard() {
     if (!id) return
     const sid = salon?.id
     if (!sid) {
-      setLagerPrijemGreska('Salon nije učitan. Osvežite stranicu.')
+      setLagerPrijemGreska('Salon nije učitan. Osvježite stranicu.')
       return
     }
     const dodatak = parseInt(lagerPrijem.kolicina, 10)
     if (!Number.isFinite(dodatak) || dodatak <= 0 || dodatak > 1_000_000) {
-      setLagerPrijemGreska('Unesite celu pozitivnu količinu koju dodajete na zalihu (npr. 5).')
+      setLagerPrijemGreska('Unesite cijelu pozitivnu količinu koju dodajete na zalihu (npr. 5).')
       return
     }
     const row = lager.find((x) => x.id === id)
@@ -1393,7 +1655,7 @@ export default function Dashboard() {
     setTerminiPotvrdaGreska('')
     const { data: { user } } = await supabase.auth.getUser()
     if (!user?.id) {
-      setTerminiPotvrdaGreska('Sesija je istekla. Prijavi se ponovo.')
+      setTerminiPotvrdaGreska('Sesija je istekla. Prijavite se ponovo.')
       return
     }
     const sid = salon?.id ?? user.id
@@ -1419,7 +1681,7 @@ export default function Dashboard() {
           body: JSON.stringify({ termin_id: id }),
         })
       } catch {
-        // Ne blokiraj osvežavanje liste termina ako push/mejl servis privremeno nije dostupan
+        // Ne blokiraj osvježavanje liste termina ako push/mejl servis privremeno nije dostupan
       }
     }
     const { data: refreshed, error: refErr } = await supabase
@@ -1447,7 +1709,7 @@ export default function Dashboard() {
     const { data: { session } } = await supabase.auth.getSession()
     const token = session?.access_token
     if (!token) {
-      setTerminiPotvrdaGreska('Sesija je istekla. Prijavi se ponovo.')
+      setTerminiPotvrdaGreska('Sesija je istekla. Prijavite se ponovo.')
       return
     }
     const res = await fetch(`/api/appointments/${id}/no-show`, {
@@ -1458,7 +1720,7 @@ export default function Dashboard() {
     })
     const data = (await res.json()) as { error?: string }
     if (!res.ok || data.error) {
-      setTerminiPotvrdaGreska(data.error || 'Označavanje nedolaska nije uspelo.')
+      setTerminiPotvrdaGreska(data.error || 'Označavanje nedolaska nije uspjelo.')
       return
     }
     const sid = salon?.id ?? session.user.id
@@ -1556,7 +1818,7 @@ export default function Dashboard() {
       }
       const r = data as { ok?: boolean; error?: string } | null
       if (r && r.ok === false) {
-        setCrnaRučnoGreska(r.error || 'Dodavanje nije uspelo.')
+        setCrnaRučnoGreska(r.error || 'Dodavanje nije uspjelo.')
         return
       }
       setCrnaRučnoTelefon('')
@@ -1793,7 +2055,7 @@ export default function Dashboard() {
       return
     }
     if (!salon?.id) {
-      setRucniTerminGreska('Salon nije učitan. Osvežite stranicu.')
+      setRucniTerminGreska('Salon nije učitan. Osvježite stranicu.')
       return
     }
 
@@ -1972,7 +2234,7 @@ export default function Dashboard() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {sauvano === 'profil' && (
         <div style={{ background: 'rgba(50,200,100,.1)', border: '0.5px solid rgba(50,200,100,.3)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', color: '#4caf81' }}>
-          ✓ Podaci su uspešno sačuvani!
+          ✓ Podaci su uspješno sačuvani!
         </div>
       )}
       {sauvano === 'greska' && (
@@ -2121,17 +2383,17 @@ export default function Dashboard() {
       </div>
 
       <div style={cardStyle}>
-        <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '20px' }}>Radno vreme</h3>
+        <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '20px' }}>Radno vrijeme</h3>
         <p style={{ fontSize: '12px', color: muted, lineHeight: 1.6, marginBottom: '14px' }}>
-          Polja su opciona. Unesi ponedeljak-petak, subotu posebno, a za nedelju izaberi vreme ili označi da ne radiš.
+          Polja su opciona. Unesite ponedjeljak–petak, subotu posebno, a za nedjelju izaberite vrijeme ili označite da ne radite.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: '14px' }}>
           <div>
-            <label style={labelStyle}>PON-PET OD</label>
+            <label style={labelStyle}>PON–PET OD</label>
             <input style={inputStyle} type="time" value={profil.radni_dani_od} onChange={e => setProfil({ ...profil, radni_dani_od: e.target.value })} />
           </div>
           <div>
-            <label style={labelStyle}>PON-PET DO</label>
+            <label style={labelStyle}>PON–PET DO</label>
             <input style={inputStyle} type="time" value={profil.radni_dani_do} onChange={e => setProfil({ ...profil, radni_dani_do: e.target.value })} />
           </div>
           <div>
@@ -2148,16 +2410,16 @@ export default function Dashboard() {
               checked={profil.nedelja_zatvoreno}
               onChange={e => setProfil({ ...profil, nedelja_zatvoreno: e.target.checked })}
             />
-            Nedeljom ne radimo
+            Nedjeljom ne radimo
           </label>
           {!profil.nedelja_zatvoreno && (
             <>
               <div>
-                <label style={labelStyle}>NEDELJA OD</label>
+                <label style={labelStyle}>NEDJELJA OD</label>
                 <input style={inputStyle} type="time" value={profil.nedelja_od} onChange={e => setProfil({ ...profil, nedelja_od: e.target.value })} />
               </div>
               <div>
-                <label style={labelStyle}>NEDELJA DO</label>
+                <label style={labelStyle}>NEDJELJA DO</label>
                 <input style={inputStyle} type="time" value={profil.nedelja_do} onChange={e => setProfil({ ...profil, nedelja_do: e.target.value })} />
               </div>
             </>
@@ -2312,6 +2574,24 @@ export default function Dashboard() {
         onChange={(e) => void handleUslugaSlikaFajlNova(e)}
       />
       <input
+        ref={uslugaSlikaEditInputRef}
+        id="usluga-slika-edit-input"
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.jpg,.jpeg,.jfif,.pjpeg,.png,.apng,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.avif,.ico"
+        style={{
+          position: 'absolute',
+          left: '-9999px',
+          top: 0,
+          width: '1px',
+          height: '1px',
+          opacity: 0,
+          overflow: 'hidden',
+        }}
+        tabIndex={-1}
+        aria-label="Izaberi sliku za izmjenu usluge"
+        onChange={(e) => void handleUslugaSlikaFajlEdit(e)}
+      />
+      <input
         ref={uslugaSlikaPostojecaInputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.jpg,.jpeg,.jfif,.pjpeg,.png,.apng,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.avif,.ico"
@@ -2328,6 +2608,22 @@ export default function Dashboard() {
         aria-label="Izaberi sliku za postojeću uslugu"
         onChange={(e) => void handleUslugaSlikaFajlPostojeca(e)}
       />
+      {uslugaUspjeh ? (
+        <div
+          role="status"
+          style={{
+            background: 'rgba(50,200,100,.1)',
+            border: '0.5px solid rgba(50,200,100,.3)',
+            borderRadius: '10px',
+            padding: '10px 12px',
+            fontSize: '12px',
+            color: '#4caf81',
+            lineHeight: 1.5,
+          }}
+        >
+          ✓ {uslugaUspjeh}
+        </div>
+      ) : null}
       {uslugaGreska ? (
         <div
           role="alert"
@@ -2343,106 +2639,6 @@ export default function Dashboard() {
         >
           ⚠️ {uslugaGreska}
         </div>
-      ) : null}
-      {usluge.length === 0 && !showNovaUsluga && (
-        <div style={{ ...cardStyle, textAlign: 'center', padding: '40px' }}>
-          <div style={{ fontSize: '32px', marginBottom: '12px' }}>💈</div>
-          <p style={{ fontSize: '14px', color: muted, marginBottom: '16px' }}>Još nemaš dodanih usluga.</p>
-        </div>
-      )}
-      {usluge.length > 0 ? (
-        <>
-          <style>{`
-            .dash-usluge-grid{display:grid;width:100%;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));}
-            @media(min-width:900px){.dash-usluge-grid{gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));}}
-            .dash-usluga-card{display:flex;flex-direction:column;max-width:100%;overflow:hidden;border-radius:14px;background:#161616;border:0.5px solid rgba(212,175,55,.15);}
-            .dash-usluga-media{position:relative;width:100%;aspect-ratio:1/1;background:linear-gradient(145deg,${goldFaint},rgba(18,16,12,.95));border-bottom:0.5px solid ${goldBorder};}
-            .dash-usluga-media--busy{cursor:default;opacity:0.65;}
-            .dash-usluga-media--ok{cursor:pointer;}
-            .dash-usluga-media img{width:100%;height:100%;object-fit:cover;display:block;}
-            .dash-usluga-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,11vw,28px);font-weight:700;color:rgba(212,175,55,.35);letter-spacing:0.04em;}
-            .dash-usluga-body{padding:10px 11px 12px;display:flex;flex-direction:column;gap:6px;min-height:0;}
-            .dash-usluga-title{font-size:clamp(12px,3vw,14px);font-weight:600;color:${text};line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-            .dash-usluga-meta{font-size:10px;color:${muted};margin-top:2px;line-height:1.35;}
-            .dash-usluga-opis{font-size:10px;color:rgba(245,240,232,.32);margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-            .dash-usluga-lager{font-size:10px;color:rgba(245,240,232,.45);margin-top:6px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-            .dash-usluga-hint{font-size:9px;color:rgba(245,240,232,.32);line-height:1.45;}
-          `}</style>
-          <input
-            type="text"
-            placeholder="🔍 Pretraži usluge..."
-            value={searchUsluge}
-            onChange={e => setSearchUsluge(e.target.value)}
-            style={{ width: '100%', background: '#1a1a1a', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: text, marginBottom: '10px', boxSizing: 'border-box' }}
-          />
-          <div className="dash-usluge-grid">
-            {usluge
-              .filter(u => {
-                if (!searchUsluge.trim()) return true
-                const t = searchUsluge.toLowerCase()
-                return (u.naziv || '').toLowerCase().includes(t)
-                  || (u.kategorija || '').toLowerCase().includes(t)
-                  || (u.opis || '').toLowerCase().includes(t)
-              })
-              .map((u) => {
-              const busy = uslugaSlikaBusyId === u.id
-              const inicijal = (u.naziv || '?').trim().charAt(0).toUpperCase() || '•'
-              return (
-                <div key={u.id} className="dash-usluga-card">
-                  <div
-                    role="presentation"
-                    onClick={() => {
-                      if (!busy) otvoriUslugaSlikuPickerPostojeca(u.id)
-                    }}
-                    className={`dash-usluga-media${busy ? ' dash-usluga-media--busy' : ' dash-usluga-media--ok'}`}
-                    title={busy ? '' : 'Klikni da dodaš ili promeniš sliku'}
-                  >
-                    {u.slika_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- data URL ili spoljni URL
-                      <img src={u.slika_url} alt="" loading="lazy" decoding="async" />
-                    ) : (
-                      <div className="dash-usluga-ph" aria-hidden>
-                        {inicijal}
-                      </div>
-                    )}
-                  </div>
-                  <div className="dash-usluga-body">
-                    <div className="dash-usluga-title">{u.naziv}</div>
-                    <div className="dash-usluga-meta">
-                      {u.trajanje} min · {Number(u.cijena).toLocaleString()} {u.valuta || 'RSD'}
-                    </div>
-                    {u.opis ? <div className="dash-usluga-opis">{u.opis}</div> : null}
-                    {uslugaLager.filter((p) => p.usluga_id === u.id).length > 0 ? (
-                      <div className="dash-usluga-lager">
-                        Troši:{' '}
-                        {uslugaLager
-                          .filter((p) => p.usluga_id === u.id)
-                          .map((p) => `${p.lager?.naziv || 'Artikal'} ${p.kolicina} ${p.lager?.jedinica || ''}`.trim())
-                          .join(' · ')}
-                      </div>
-                    ) : null}
-                    <div className="dash-usluga-hint">
-                      Slika do 4 MB (JPG, PNG…). Klik na sličicu ili dugme ispod.
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
-                      <button type="button" style={{ ...btnGold, padding: '8px 10px', fontSize: '11px', opacity: busy ? 0.65 : 1 }} disabled={busy} onClick={() => otvoriUslugaSlikuPickerPostojeca(u.id)}>
-                        {busy ? 'Obrada…' : u.slika_url ? 'Promeni' : 'Dodaj sliku'}
-                      </button>
-                      {u.slika_url ? (
-                        <button type="button" style={{ ...btnOutline, padding: '8px 10px', fontSize: '11px' }} disabled={busy} onClick={() => void ukloniSlikuUsluge(u.id)}>
-                          Ukloni
-                        </button>
-                      ) : null}
-                      <button type="button" style={{ ...btnOutline, padding: '8px 10px', fontSize: '11px', marginLeft: 'auto' }} disabled={busy} onClick={() => obrisiUslugu(u.id)}>
-                        Obriši
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </>
       ) : null}
       {showNovaUsluga ? (
         <div style={cardStyle}>
@@ -2466,6 +2662,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div><label style={labelStyle}>TRAJANJE (min)</label><input style={inputStyle} placeholder="45" value={novaUsluga.trajanje} onChange={(e) => setNovaUsluga((prev) => ({ ...prev, trajanje: e.target.value }))} /></div>
+            <div><label style={labelStyle}>KATEGORIJA (opciono)</label><input style={inputStyle} placeholder="Npr. Šišanje, Nokti..." value={novaUsluga.kategorija} onChange={(e) => setNovaUsluga((prev) => ({ ...prev, kategorija: e.target.value }))} /></div>
             <div style={{ gridColumn: '1/-1' }}><label style={labelStyle}>OPIS (opciono)</label><input style={inputStyle} placeholder="Kratki opis usluge" value={novaUsluga.opis} onChange={(e) => setNovaUsluga((prev) => ({ ...prev, opis: e.target.value }))} /></div>
           </div>
           <div
@@ -2489,7 +2686,7 @@ export default function Dashboard() {
                     otvoriUslugaSlikuPickerNova()
                   }
                 }}
-                title="Klikni da izabereš sliku (file input)"
+                title="Klikni da izabereš sliku"
                 style={{
                   width: '120px',
                   height: '75px',
@@ -2545,6 +2742,7 @@ export default function Dashboard() {
                 <div style={{ fontSize: '11px', color: muted, marginTop: '3px' }}>Izaberi artikle koji se skidaju kada potvrdiš termin za ovu uslugu.</div>
               </div>
               <button
+                type="button"
                 style={{ ...btnOutline, padding: '8px 12px', fontSize: '12px', opacity: lager.length === 0 ? 0.5 : 1 }}
                 disabled={lager.length === 0}
                 onClick={() => setNovaUslugaLager([...novaUslugaLager, { lager_id: lager[0]?.id || '', kolicina: '' }])}
@@ -2553,7 +2751,7 @@ export default function Dashboard() {
               </button>
             </div>
             {lager.length === 0 ? (
-              <p style={{ fontSize: '12px', color: muted }}>Prvo dodaj artikle u lager, pa ih možeš vezati za uslugu.</p>
+              <p style={{ fontSize: '12px', color: muted }}>Prvo dodajte artikle u lager, pa ih možete vezati za uslugu.</p>
             ) : novaUslugaLager.length === 0 ? (
               <p style={{ fontSize: '12px', color: muted }}>Nije dodata potrošnja. Usluga neće automatski skidati lager.</p>
             ) : (
@@ -2590,6 +2788,7 @@ export default function Dashboard() {
                         />
                       </div>
                       <button
+                        type="button"
                         style={{ ...btnOutline, padding: '11px 12px' }}
                         onClick={() => setNovaUslugaLager(novaUslugaLager.filter((_, i) => i !== idx))}
                       >
@@ -2602,7 +2801,7 @@ export default function Dashboard() {
             )}
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button style={btnGold} disabled={uslugaLoading} onClick={dodajUslugu}>{uslugaLoading ? 'Dodavanje...' : 'Dodaj uslugu'}</button>
+            <button type="button" style={btnGold} disabled={uslugaLoading} onClick={dodajUslugu}>{uslugaLoading ? 'Dodavanje...' : 'Dodaj uslugu'}</button>
             <button
               type="button"
               style={btnOutline}
@@ -2610,18 +2809,121 @@ export default function Dashboard() {
                 setShowNovaUsluga(false)
                 setUslugaGreska('')
                 setNovaUslugaLager([])
-      setNovaUsluga({ naziv: '', cijena: '', trajanje: '', opis: '', slika_url: '', valuta: 'RSD' })
+                setNovaUsluga({ naziv: '', cijena: '', trajanje: '', kategorija: '', opis: '', slika_url: '', valuta: 'RSD' })
               }}
             >
               Odustani
             </button>
           </div>
         </div>
-      ) : (
-        <button style={{ ...btnGold, padding: '14px', borderRadius: '12px', fontSize: '14px', width: '100%' }} onClick={() => { setShowNovaUsluga(true); setUslugaGreska('') }}>
-          + Dodaj novu uslugu
-        </button>
+      ) : null}
+      {usluge.length === 0 && !showNovaUsluga && (
+        <div style={{ ...cardStyle, textAlign: 'center', padding: '40px' }}>
+          <div style={{ fontSize: '32px', marginBottom: '12px' }}>💈</div>
+          <p style={{ fontSize: '14px', color: muted, marginBottom: '6px' }}>Još nemate dodatih usluga.</p>
+          <p style={{ fontSize: '12px', color: 'rgba(245,240,232,.32)' }}>Kliknite na „+ Kreiraj novu uslugu“ u gornjem desnom uglu da dodate prvu uslugu.</p>
+        </div>
       )}
+      {usluge.length > 0 ? (
+        <>
+          <style>{`
+            .dash-usluge-grid{display:grid;width:100%;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));}
+            @media(min-width:900px){.dash-usluge-grid{gap:14px;grid-template-columns:repeat(3,minmax(0,1fr));}}
+            .dash-usluga-card{display:flex;flex-direction:column;max-width:100%;overflow:hidden;border-radius:14px;background:#161616;border:0.5px solid rgba(212,175,55,.15);}
+            .dash-usluga-media{position:relative;width:100%;aspect-ratio:1/1;background:linear-gradient(145deg,${goldFaint},rgba(18,16,12,.95));border-bottom:0.5px solid ${goldBorder};}
+            .dash-usluga-media--busy{cursor:default;opacity:0.65;}
+            .dash-usluga-media--ok{cursor:pointer;}
+            .dash-usluga-media img{width:100%;height:100%;object-fit:cover;display:block;}
+            .dash-usluga-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,11vw,28px);font-weight:700;color:rgba(212,175,55,.35);letter-spacing:0.04em;}
+            .dash-usluga-body{padding:10px 11px 12px;display:flex;flex-direction:column;gap:6px;min-height:0;flex:1;}
+            .dash-usluga-title{font-size:clamp(12px,3vw,14px);font-weight:600;color:${text};line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+            .dash-usluga-meta{font-size:10px;color:${muted};margin-top:2px;line-height:1.35;}
+            .dash-usluga-opis{font-size:10px;color:rgba(245,240,232,.32);margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+            .dash-usluga-lager{font-size:10px;color:rgba(245,240,232,.45);margin-top:6px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+            .dash-usluga-hint{font-size:9px;color:rgba(245,240,232,.32);line-height:1.45;}
+          `}</style>
+          <input
+            type="text"
+            placeholder="🔍 Pretraži usluge..."
+            value={searchUsluge}
+            onChange={e => setSearchUsluge(e.target.value)}
+            style={{ width: '100%', background: '#1a1a1a', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '10px', padding: '10px 14px', fontSize: '13px', color: text, marginBottom: '10px', boxSizing: 'border-box' }}
+          />
+          <div className="dash-usluge-grid">
+            {usluge
+              .filter(u => {
+                if (!searchUsluge.trim()) return true
+                const t = searchUsluge.toLowerCase()
+                return (u.naziv || '').toLowerCase().includes(t)
+                  || (u.kategorija || '').toLowerCase().includes(t)
+                  || (u.opis || '').toLowerCase().includes(t)
+              })
+              .map((u) => {
+              const busy = uslugaSlikaBusyId === u.id
+              const isAktivna = (u as { aktivan?: boolean | null }).aktivan !== false
+              const inicijal = (u.naziv || '?').trim().charAt(0).toUpperCase() || '•'
+              return (
+                <div key={u.id} className="dash-usluga-card" style={{ opacity: isAktivna ? 1 : 0.62 }}>
+                  <div
+                    role="presentation"
+                    onClick={() => {
+                      if (!busy) otvoriUslugaSlikuPickerPostojeca(u.id)
+                    }}
+                    className={`dash-usluga-media${busy ? ' dash-usluga-media--busy' : ' dash-usluga-media--ok'}`}
+                    title={busy ? '' : 'Klikni da dodaš ili promijeniš sliku'}
+                  >
+                    {u.slika_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- data URL ili spoljni URL
+                      <img src={u.slika_url} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <div className="dash-usluga-ph" aria-hidden>
+                        {inicijal}
+                      </div>
+                    )}
+                  </div>
+                  <div className="dash-usluga-body">
+                    <div className="dash-usluga-title">{u.naziv}</div>
+                    <div className="dash-usluga-meta">
+                      {u.trajanje} min · {Number(u.cijena).toLocaleString()} {u.valuta || 'RSD'}
+                      {u.kategorija ? ` · ${u.kategorija}` : ''}
+                      {!isAktivna ? ' · (neaktivna)' : ''}
+                    </div>
+                    {u.opis ? <div className="dash-usluga-opis">{u.opis}</div> : null}
+                    {uslugaLager.filter((p) => p.usluga_id === u.id).length > 0 ? (
+                      <div className="dash-usluga-lager">
+                        Troši:{' '}
+                        {uslugaLager
+                          .filter((p) => p.usluga_id === u.id)
+                          .map((p) => `${p.lager?.naziv || 'Artikal'} ${p.kolicina} ${p.lager?.jedinica || ''}`.trim())
+                          .join(' · ')}
+                      </div>
+                    ) : null}
+                    <div className="dash-usluga-hint">
+                      Slika do 4 MB (JPG, PNG…). Klik na sličicu za brzu izmjenu slike.
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: 'auto', paddingTop: '4px' }}>
+                      <button type="button" style={{ ...btnGold, padding: '8px 11px', fontSize: '11px' }} disabled={busy} onClick={() => otvoriUredjivanjeUsluge(u)}>
+                        Uredi
+                      </button>
+                      <button type="button" style={{ ...btnOutline, padding: '8px 10px', fontSize: '11px', opacity: busy ? 0.65 : 1 }} disabled={busy} onClick={() => otvoriUslugaSlikuPickerPostojeca(u.id)}>
+                        {busy ? 'Obrada…' : u.slika_url ? 'Promijeni sliku' : 'Dodaj sliku'}
+                      </button>
+                      {u.slika_url ? (
+                        <button type="button" style={{ ...btnOutline, padding: '8px 10px', fontSize: '11px' }} disabled={busy} onClick={() => void ukloniSlikuUsluge(u.id)}>
+                          Ukloni sliku
+                        </button>
+                      ) : null}
+                      <button type="button" style={{ ...btnOutline, padding: '8px 10px', fontSize: '11px', marginLeft: 'auto' }} disabled={busy} onClick={() => void obrisiUslugu(u.id)}>
+                        Obriši
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      ) : null}
     </div>
   )
 
@@ -3195,7 +3497,7 @@ export default function Dashboard() {
               type="button"
               aria-expanded={notifMenuOpen}
               aria-haspopup="true"
-              aria-label="Obaveštenja"
+              aria-label="Obavještenja"
               onClick={() => setNotifMenuOpen((o) => !o)}
               style={{
                 width: '36px',
@@ -3210,7 +3512,7 @@ export default function Dashboard() {
                 cursor: 'pointer',
                 position: 'relative',
               }}
-              title="Obaveštenja"
+              title="Obavještenja"
             >
               🔔
               {zvonacBroj > 0 && (
@@ -3255,13 +3557,13 @@ export default function Dashboard() {
                 }}
               >
                 <div style={{ padding: '0 14px 10px', borderBottom: '0.5px solid rgba(255,255,255,.08)' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: text }}>Obaveštenja</div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: text }}>Obavještenja</div>
                   <div style={{ fontSize: '11px', color: muted, marginTop: '4px' }}>
-                    Prikazana su samo nepročitana obaveštenja. Označite ih kao pročitana kada ih pregledate.
+                    Prikazana su samo nepročitana obavještenja. Označite ih kao pročitana kada ih pregledate.
                   </div>
                 </div>
                 {salonNotifications.length === 0 ? (
-                  <div style={{ padding: '16px 14px', fontSize: '13px', color: muted }}>Nema nepročitanih obaveštenja salona.</div>
+                  <div style={{ padding: '16px 14px', fontSize: '13px', color: muted }}>Nema nepročitanih obavještenja salona.</div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     {obavestenjaVidljivaUMeniju.map((n, idx) => (
@@ -3351,7 +3653,7 @@ export default function Dashboard() {
                         fontFamily: 'sans-serif',
                       }}
                     >
-                      Otvori termine za potvrdu / izmene
+                      Otvori termine za potvrdu / izmjene
                       <span style={{ opacity: 0.85, fontWeight: 700, marginLeft: 6 }}>({neprocitaniTermini})</span>
                     </button>
                   </div>
@@ -3390,11 +3692,25 @@ export default function Dashboard() {
         </aside>
 
         <main className="dash-content" style={{ flex: 1, padding: '28px', overflowY: 'auto', paddingBottom: '80px' }}>
-          <div style={{ marginBottom: '24px' }}>
-            <h1 style={{ fontSize: '22px', fontWeight: 500, color: text, marginBottom: '4px' }}>
-              {navItems.find(n => n.id === aktivan)?.icon} {navItems.find(n => n.id === aktivan)?.label}
-            </h1>
-            <p style={{ fontSize: '13px', color: muted }}>{salon?.naziv} · {formatSalonTipZaPrikaz(salon?.tip)}</p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
+            <div>
+              <h1 style={{ fontSize: '22px', fontWeight: 500, color: text, marginBottom: '4px' }}>
+                {navItems.find(n => n.id === aktivan)?.icon} {navItems.find(n => n.id === aktivan)?.label}
+              </h1>
+              <p style={{ fontSize: '13px', color: muted }}>{salon?.naziv} · {formatSalonTipZaPrikaz(salon?.tip)}</p>
+            </div>
+            {aktivan === 'usluge' && (
+              <button
+                type="button"
+                style={{ ...btnGold, padding: '11px 18px', fontSize: '13px' }}
+                onClick={() => {
+                  setShowNovaUsluga((prev) => !prev)
+                  setUslugaGreska('')
+                }}
+              >
+                {showNovaUsluga ? '✕ Zatvori formu' : '+ Kreiraj novu uslugu'}
+              </button>
+            )}
           </div>
           {sections[aktivan]?.()}
         </main>
@@ -3617,6 +3933,314 @@ export default function Dashboard() {
                   Odustani
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editingUslugaId && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,.74)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1100,
+            padding: '16px',
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !editUslugaSaving) {
+              setEditingUslugaId(null)
+              setEditUslugaGreska('')
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-usluga-title"
+            style={{
+              ...cardStyle,
+              maxWidth: '560px',
+              width: '100%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
+              <h3 id="edit-usluga-title" style={{ fontSize: '16px', fontWeight: 600, color: text }}>
+                💈 Uredi uslugu
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!editUslugaSaving) {
+                    setEditingUslugaId(null)
+                    setEditUslugaGreska('')
+                  }
+                }}
+                style={{ ...btnOutline, padding: '6px 10px', fontSize: '12px' }}
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ fontSize: '12px', color: muted, marginBottom: '16px', lineHeight: 1.5 }}>
+              Izmijenite naziv, cijenu, trajanje, kategoriju, opis, sliku, vidljivost ili potrošnju lagera za ovu uslugu.
+            </p>
+
+            {editUslugaGreska && (
+              <div style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.35)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#ff6b6b', marginBottom: '14px' }}>
+                ⚠️ {editUslugaGreska}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: '12px', marginBottom: '14px' }}>
+              <div>
+                <label style={labelStyle}>NAZIV *</label>
+                <input
+                  style={inputStyle}
+                  placeholder="Šišanje"
+                  value={editUsluga.naziv}
+                  onChange={(e) => setEditUsluga((prev) => ({ ...prev, naziv: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>CIJENA *</label>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <input
+                    style={{ ...inputStyle, flex: 1 }}
+                    placeholder="1500"
+                    value={editUsluga.cijena}
+                    onChange={(e) => setEditUsluga((prev) => ({ ...prev, cijena: e.target.value }))}
+                  />
+                  <select
+                    style={{ ...inputStyle, width: '80px', flexShrink: 0 }}
+                    value={editUsluga.valuta}
+                    onChange={(e) => setEditUsluga((prev) => ({ ...prev, valuta: e.target.value }))}
+                  >
+                    <option value="RSD">RSD</option>
+                    <option value="KM">KM</option>
+                    <option value="EUR">EUR</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label style={labelStyle}>TRAJANJE (min) *</label>
+                <input
+                  style={inputStyle}
+                  placeholder="45"
+                  value={editUsluga.trajanje}
+                  onChange={(e) => setEditUsluga((prev) => ({ ...prev, trajanje: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label style={labelStyle}>KATEGORIJA (OPCIONO)</label>
+                <input
+                  style={inputStyle}
+                  placeholder="Npr. Šišanje, Nokti..."
+                  value={editUsluga.kategorija}
+                  onChange={(e) => setEditUsluga((prev) => ({ ...prev, kategorija: e.target.value }))}
+                />
+              </div>
+              <div style={{ gridColumn: '1/-1' }}>
+                <label style={labelStyle}>OPIS (OPCIONO)</label>
+                <input
+                  style={inputStyle}
+                  placeholder="Kratki opis usluge"
+                  value={editUsluga.opis}
+                  onChange={(e) => setEditUsluga((prev) => ({ ...prev, opis: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                marginBottom: '14px',
+                padding: '14px',
+                borderRadius: '12px',
+                border: `0.5px solid ${goldBorder}`,
+                background: 'rgba(255,255,255,.03)',
+              }}
+            >
+              <div style={{ ...labelStyle, marginBottom: '10px' }}>SLIKA USLUGE (OPCIONO)</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', alignItems: 'center' }}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => otvoriUslugaSlikuPickerEdit()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      otvoriUslugaSlikuPickerEdit()
+                    }
+                  }}
+                  title="Klikni da izabereš sliku"
+                  style={{
+                    width: '120px',
+                    height: '75px',
+                    borderRadius: '10px',
+                    overflow: 'hidden',
+                    border: `0.5px solid ${goldBorder}`,
+                    background: `linear-gradient(145deg,${goldFaint},#141210)`,
+                    flexShrink: 0,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {editUsluga.slika_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={editUsluga.slika_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }} />
+                  ) : (
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '22px',
+                        fontWeight: 700,
+                        color: 'rgba(212,175,55,.3)',
+                        pointerEvents: 'none',
+                      }}
+                      aria-hidden
+                    >
+                      {(editUsluga.naziv || '?').trim().charAt(0).toUpperCase() || '•'}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+                  <button
+                    type="button"
+                    style={{ ...btnGold, padding: '9px 14px', fontSize: '12px', alignSelf: 'flex-start' }}
+                    onClick={() => otvoriUslugaSlikuPickerEdit()}
+                  >
+                    {editUsluga.slika_url ? 'Promijeni sliku' : 'Izaberi sliku'}
+                  </button>
+                  {editUsluga.slika_url ? (
+                    <button
+                      type="button"
+                      style={{ ...btnOutline, padding: '9px 14px', fontSize: '12px', alignSelf: 'flex-start' }}
+                      onClick={() => setEditUsluga((prev) => ({ ...prev, slika_url: '' }))}
+                    >
+                      Ukloni sliku
+                    </button>
+                  ) : null}
+                  <span style={{ fontSize: '11px', color: 'rgba(245,240,232,.38)', maxWidth: '280px', lineHeight: 1.45 }}>
+                    Do 4 MB (JPG, PNG, WebP). Promjena se čuva klikom na „Sačuvaj izmjene“.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                cursor: 'pointer',
+                color: text,
+                fontSize: '13px',
+                marginBottom: '14px',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={editUsluga.aktivan}
+                onChange={(e) => setEditUsluga((prev) => ({ ...prev, aktivan: e.target.checked }))}
+                style={{ width: '17px', height: '17px', accentColor: gold, cursor: 'pointer' }}
+              />
+              <span>Aktivna usluga (prikazuje se kupcima za zakazivanje)</span>
+            </label>
+
+            <div style={{ background: 'rgba(255,255,255,.03)', border: `0.5px solid ${goldBorder}`, borderRadius: '12px', padding: '14px', marginBottom: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: text }}>Potrošnja lagera</div>
+                  <div style={{ fontSize: '11px', color: muted, marginTop: '3px' }}>Artikli koji se skidaju kada potvrdite termin za ovu uslugu.</div>
+                </div>
+                <button
+                  type="button"
+                  style={{ ...btnOutline, padding: '8px 12px', fontSize: '12px', opacity: lager.length === 0 ? 0.5 : 1 }}
+                  disabled={lager.length === 0}
+                  onClick={() => setEditUslugaLager([...editUslugaLager, { lager_id: lager[0]?.id || '', kolicina: '' }])}
+                >
+                  + Dodaj potrošnju
+                </button>
+              </div>
+              {lager.length === 0 ? (
+                <p style={{ fontSize: '12px', color: muted }}>Prvo dodajte artikle u lager, pa ih možete vezati za uslugu.</p>
+              ) : editUslugaLager.length === 0 ? (
+                <p style={{ fontSize: '12px', color: muted }}>Nije podešena potrošnja lagera za ovu uslugu.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {editUslugaLager.map((item, idx) => {
+                    const selected = lager.find((l) => l.id === item.lager_id)
+                    return (
+                      <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px,1fr) minmax(90px,130px) auto', gap: '8px', alignItems: 'end' }}>
+                        <div>
+                          <label style={labelStyle}>ARTIKAL</label>
+                          <select
+                            style={inputStyle}
+                            value={item.lager_id}
+                            onChange={(e) =>
+                              setEditUslugaLager(editUslugaLager.map((row, i) => (i === idx ? { ...row, lager_id: e.target.value } : row)))
+                            }
+                          >
+                            {lager.map((l) => (
+                              <option key={l.id} value={l.id}>
+                                {l.naziv} ({l.kolicina} {l.jedinica})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label style={labelStyle}>KOLIČINA</label>
+                          <input
+                            style={inputStyle}
+                            placeholder={selected?.jedinica ? `npr. 20 ${selected.jedinica}` : 'npr. 1'}
+                            value={item.kolicina}
+                            onChange={(e) =>
+                              setEditUslugaLager(editUslugaLager.map((row, i) => (i === idx ? { ...row, kolicina: e.target.value } : row)))
+                            }
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          style={{ ...btnOutline, padding: '11px 12px' }}
+                          onClick={() => setEditUslugaLager(editUslugaLager.filter((_, i) => i !== idx))}
+                        >
+                          Ukloni
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                disabled={editUslugaSaving}
+                onClick={() => void sacuvajIzmjenuUsluge()}
+                style={{ ...btnGold, flex: 1, opacity: editUslugaSaving ? 0.6 : 1 }}
+              >
+                {editUslugaSaving ? 'Čuvanje…' : 'Sačuvaj izmjene'}
+              </button>
+              <button
+                type="button"
+                disabled={editUslugaSaving}
+                onClick={() => {
+                  setEditingUslugaId(null)
+                  setEditUslugaGreska('')
+                }}
+                style={btnOutline}
+              >
+                Odustani
+              </button>
             </div>
           </div>
         </div>

@@ -613,7 +613,7 @@ function getSupabaseInternal(): SupabaseClient<Database> {
 
 if (process.env.NODE_ENV === 'development' && !getPublicSupabaseEnv().ok) {
   console.warn(
-    '[SalonPro] Supabase env varijable nisu postavljene (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY). Funkcionalnosti koje zahtevaju bazu neće raditi.',
+    '[SalonPro] Supabase env varijable nisu postavljene (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY). Funkcionalnosti koje zahtijevaju bazu neće raditi.',
   )
 }
 

@@ -48,7 +48,7 @@ export async function GET(request: Request) {
 
   if (error) {
     console.error('[salon-slike] GET error:', error.message)
-    return NextResponse.json({ error: 'Učitavanje slika nije uspelo.' }, { status: 500 })
+    return NextResponse.json({ error: 'Učitavanje slika nije uspjelo.' }, { status: 500 })
   }
 
   return NextResponse.json({ slike: data || [] })
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('[salon-slike] insert error:', error.message)
-      return NextResponse.json({ error: 'Dodavanje slike nije uspelo.' }, { status: 500 })
+      return NextResponse.json({ error: 'Dodavanje slike nije uspjelo.' }, { status: 500 })
     }
 
     return NextResponse.json({ slika: data })

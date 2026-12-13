@@ -161,7 +161,7 @@ export default function AnalitikaTab({
   const periodLabels: Record<AnalitikaPeriod, string> = {
     danas: 'Danas',
     sedmica: 'Ova sedmica',
-    mesec: 'Ovaj mesec',
+    mesec: 'Ovaj mjesec',
     godina: 'Ova godina',
     svi: 'Svi podaci',
   }
@@ -202,7 +202,7 @@ export default function AnalitikaTab({
   const zaposleniAgregati: ZaposleniAgregat[] = []
   for (const [zid, lista] of zaposleniGrupa) {
     const storageKljuc = zid ?? ANALITIKA_BEZ_ZAPOSLENOG
-    const ime = zid ? zaposleniImena.get(zid) || 'Zaposleni' : 'Bez dodeljenog zaposlenog'
+    const ime = zid ? zaposleniImena.get(zid) || 'Zaposleni' : 'Bez dodijeljenog zaposlenog'
     let promet = 0
     const poUsluziMap = new Map<string, { naziv: string; broj: number; promet: number }>()
     for (const t of lista) {
@@ -288,8 +288,8 @@ export default function AnalitikaTab({
       <div style={cardStyle}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '10px' }}>Preporuke i popusti</h3>
         <p style={{ fontSize: '12px', color: muted, lineHeight: 1.55, marginBottom: '14px' }}>
-          Podeli link ispod sa kolegama. Kada se <strong style={{ color: text }}>{PREPORUKE_ZA_POPUST}</strong> nova salona registruju preko tvog koda, godišnja pretplata je{' '}
-          <strong style={{ color: gold }}>{GODISNJA_CIJENA_SA_REF_EUR} €</strong> umesto {GODISNJA_CIJENA_EUR} €.
+          Podijeli link ispod sa kolegama. Kada se <strong style={{ color: text }}>{PREPORUKE_ZA_POPUST}</strong> nova salona registruju preko tvog koda, godišnja pretplata je{' '}
+          <strong style={{ color: gold }}>{GODISNJA_CIJENA_SA_REF_EUR} €</strong> umjesto {GODISNJA_CIJENA_EUR} €.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', marginBottom: '12px' }}>
           <div style={{ fontSize: '20px', fontWeight: 600, color: gold, letterSpacing: '2px' }}>{salon?.referal_kod || '—'}</div>
@@ -327,7 +327,7 @@ export default function AnalitikaTab({
           </div>
         ) : null}
         <div style={{ fontSize: '13px', color: text, marginBottom: '8px' }}>
-          Preporučena salona: <strong>{preporuceneSalone.length}</strong> / {PREPORUKE_ZA_POPUST} · Trenutna godišnja cena:{' '}
+          Preporučena salona: <strong>{preporuceneSalone.length}</strong> / {PREPORUKE_ZA_POPUST} · Trenutna godišnja cijena:{' '}
           <strong style={{ color: gold }}>{godisnjaCijenaZaBrojPreporuka(preporuceneSalone.length)} €</strong>
         </div>
         {preporuceneSalone.length > 0 ? (
@@ -352,7 +352,7 @@ export default function AnalitikaTab({
       <div style={cardStyle}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '6px' }}>Zaposleni — promet i usluge</h3>
         <p style={{ fontSize: '12px', color: muted, marginBottom: '14px' }}>
-          Potvrđeni i završeni termini u periodu: broj termina, ukupan promet (RSD) i raspodela po uslugama. Otvori „Detalji” za tabelu usluga.
+          Potvrđeni i završeni termini u periodu: broj termina, ukupan promet (RSD) i raspodjela po uslugama. Otvori „Detalji” za tabelu usluga.
         </p>
         {zaposleniAgregati.length === 0 ? (
           <p style={{ fontSize: '13px', color: muted }}>Nema termina u ovom periodu.</p>
@@ -440,7 +440,7 @@ export default function AnalitikaTab({
       </div>
 
       <div style={cardStyle}>
-        <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '6px' }}>Verni klijenti</h3>
+        <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '6px' }}>Vjerni klijenti</h3>
         <p style={{ fontSize: '12px', color: muted, marginBottom: '14px' }}>
           Klijenti sa najviše prometa u izabranom periodu (grupa po nalogu ili telefonu + imenu). Dugme „Detalji” prikazuje sve termine i ukupnu potrošnju.
         </p>
@@ -709,7 +709,7 @@ export default function AnalitikaTab({
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                 <thead>
                   <tr style={{ color: muted, textAlign: 'left' }}>
-                    <th style={{ padding: '8px 6px', fontWeight: 500 }}>Datum i vreme</th>
+                    <th style={{ padding: '8px 6px', fontWeight: 500 }}>Datum i vrijeme</th>
                     <th style={{ padding: '8px 6px', fontWeight: 500 }}>Usluga</th>
                     <th style={{ padding: '8px 6px', fontWeight: 500, textAlign: 'right', width: '96px' }}>Iznos</th>
                     <th style={{ padding: '8px 6px', fontWeight: 500, width: '88px' }}>Status</th>

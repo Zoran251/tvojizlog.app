@@ -6,7 +6,7 @@
 export type SalonAdminEmailResult = { ok: boolean; skipped?: boolean; error?: string }
 
 function getResendFrom(): string {
-  return process.env.EMAIL_FROM?.trim() || 'SalonPro obaveštenja <onboarding@resend.dev>'
+  return process.env.EMAIL_FROM?.trim() || 'SalonPro obavještenja <onboarding@resend.dev>'
 }
 
 function isPlausibleEmail(s: string): boolean {

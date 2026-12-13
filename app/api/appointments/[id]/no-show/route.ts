@@ -199,7 +199,7 @@ export async function POST(request: Request, context: RouteCtx) {
       blocked_until?: string | null
     } | null
     if (payload?.ok === false) {
-      return NextResponse.json({ error: payload.error || 'Akcija nije uspela.' }, { status: 400 })
+      return NextResponse.json({ error: payload.error || 'Akcija nije uspjela.' }, { status: 400 })
     }
 
     return NextResponse.json({

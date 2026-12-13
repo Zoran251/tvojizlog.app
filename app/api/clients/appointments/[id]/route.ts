@@ -292,7 +292,7 @@ export async function DELETE(request: Request, context: RouteCtx) {
         : null
 
     const warningEmoji = tier === 'blacklist' ? '🚨' : tier === 'late_warning' ? '⚠️' : '❌'
-    const adminPoruka = `${warningEmoji} TERMIN OTKAZAN\n\nKlijent: ${clientData.ime}\nVreme: ${formatDatumVrijemeBelgrad(datumVrijeme)}\nTip: ${tier}\n\nProverite dashboard!`
+    const adminPoruka = `${warningEmoji} TERMIN OTKAZAN\n\nKlijent: ${clientData.ime}\nVrijeme: ${formatDatumVrijemeBelgrad(datumVrijeme)}\nTip: ${tier}\n\nProvjerite dashboard!`
     const emailPredmet =
       tier === 'blacklist'
         ? 'SalonPro: hitno — termin otkazan (kasno otkazivanje)'
@@ -328,9 +328,9 @@ export async function DELETE(request: Request, context: RouteCtx) {
           : 'Termin je otkazan kasno (1. prekršaj). Nalog je blokiran na 7 dana. Možete podnijeti žalbu administratoru.'
 
     const messages: Record<string, string> = {
-      no_penalty: 'Termin je otkazan. Hvala što ste nas obavestili na vreme.',
+      no_penalty: 'Termin je otkazan. Hvala što ste nas obavijestili na vrijeme.',
       late_warning:
-        'Termin je otkazan manje od 3 sata pre početka. Ovo je upozorenje: ako još jednom otkažete kasno, nalog može biti blokiran.',
+        'Termin je otkazan manje od 3 sata prije početka. Ovo je upozorenje: ako još jednom otkažete kasno, nalog može biti blokiran.',
       blacklist: customMessage || blacklistLevelText,
     }
 
@@ -402,7 +402,7 @@ export async function PATCH(request: Request, context: RouteCtx) {
     const parsed = patchAppointmentSchema.safeParse(rawBody)
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'Neispravni podaci za izmenu termina.' },
+        { error: parsed.error.issues[0]?.message || 'Neispravni podaci za izmjenu termina.' },
         { status: 400 },
       )
     }
@@ -425,12 +425,12 @@ export async function PATCH(request: Request, context: RouteCtx) {
     }
 
     if (termin.status === 'otkazan') {
-      return NextResponse.json({ error: 'Otkazan termin se ne može menjati.' }, { status: 400 })
+      return NextResponse.json({ error: 'Otkazan termin se ne može mijenjati.' }, { status: 400 })
     }
 
     if (minutesUntilStart(termin.datum_vrijeme as string) <= MINUTES_BLACKLIST) {
       return NextResponse.json(
-        { error: 'Izmena nije moguća: do termina je ostalo 30 minuta ili manje.' },
+        { error: 'Izmjena nije moguća: do termina je ostalo 30 minuta ili manje.' },
         { status: 400 },
       )
     }
@@ -481,7 +481,7 @@ export async function PATCH(request: Request, context: RouteCtx) {
     }
 
     if (Object.keys(patch).length === 0) {
-      return NextResponse.json({ error: 'Nema podataka za izmenu.' }, { status: 400 })
+      return NextResponse.json({ error: 'Nema podataka za izmjenu.' }, { status: 400 })
     }
 
     const effectiveZaposleniId =
@@ -530,40 +530,40 @@ export async function PATCH(request: Request, context: RouteCtx) {
       const biz = classifyTerminPoslovnaGreška(updErr.message)
       if (biz === 'radno') {
         return NextResponse.json(
-          { error: 'Salon ne radi u izabrano vreme ili je zatvoren tog dana. Izaberite drugi termin.' },
+          { error: 'Salon ne radi u izabrano vrijeme ili je zatvoren tog dana. Izaberite drugi termin.' },
           { status: 409 },
         )
       }
       if (biz === 'van_smjene') {
         return NextResponse.json(
-          { error: 'Izabrani zaposleni ne radi u tom terminu (van smjene). Izaberite drugo vreme.' },
+          { error: 'Izabrani zaposleni ne radi u tom terminu (van smjene). Izaberite drugo vrijeme.' },
           { status: 409 },
         )
       }
       if (biz === 'pauza') {
         return NextResponse.json(
-          { error: 'Izabrani zaposleni je na pauzi u tom terminu. Izaberite drugo vreme.' },
+          { error: 'Izabrani zaposleni je na pauzi u tom terminu. Izaberite drugo vrijeme.' },
           { status: 409 },
         )
       }
       if (biz === 'preklapanje') {
         return NextResponse.json(
-          { error: 'Ovaj termin je zauzet za izabranog zaposlenog. Izaberite drugo vreme.' },
+          { error: 'Ovaj termin je zauzet za izabranog zaposlenog. Izaberite drugo vrijeme.' },
           { status: 409 },
         )
       }
       console.error('[clients/appointments] update error:', updErr.message)
-      return NextResponse.json({ error: 'Izmena termina nije uspjela.' }, { status: 500 })
+      return NextResponse.json({ error: 'Izmjena termina nije uspjela.' }, { status: 500 })
     }
 
     if (body.datum_vrijeme && patch.datum_vrijeme) {
       const oldTime = termin.datum_vrijeme as string
       const newTime = patch.datum_vrijeme as string
-      const adminPoruka = `🔄 PROMENA VREMENA TERMINA\n\nKlijent: ${clientData.ime}\nStaro vreme: ${formatDatumVrijemeBelgrad(oldTime)}\nNovo vreme: ${formatDatumVrijemeBelgrad(newTime)}\n\nProverite dashboard!`
+      const adminPoruka = `🔄 PROMJENA VREMENA TERMINA\n\nKlijent: ${clientData.ime}\nStaro vrijeme: ${formatDatumVrijemeBelgrad(oldTime)}\nNovo vrijeme: ${formatDatumVrijemeBelgrad(newTime)}\n\nProvjerite dashboard!`
 
       try {
         void sendSalonAdminEmail({
-          subject: 'SalonPro: promena vremena termina',
+          subject: 'SalonPro: promjena vremena termina',
           text: adminPoruka,
         }).catch((err) => {
           console.error('[appointments] Email reschedule notification failed:', err)

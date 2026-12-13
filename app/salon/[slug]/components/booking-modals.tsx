@@ -62,7 +62,7 @@ export function BookingPickerModal({
           Izbor kategorije i usluge
         </h2>
         <p style={{ fontSize: '12px', color: 'rgba(245,240,232,.45)', marginBottom: '16px', lineHeight: 1.5 }}>
-          Izaberite kategoriju, zatim uslugu — otvoriće se forma za datum i vreme.
+          Izaberite kategoriju, zatim uslugu — otvoriće se forma za datum i vrijeme.
         </p>
         <label
           style={{ fontSize: '10px', color: 'rgba(245,240,232,.45)', display: 'block', marginBottom: '6px' }}
