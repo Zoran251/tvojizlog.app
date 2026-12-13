@@ -46,9 +46,17 @@ function buildCspHeader(nonce: string, allowPreviewIframe: boolean): string {
 }
 
 export function proxy(request: NextRequest) {
-  const host = (request.headers.get('host') || '').split(':')[0].toLowerCase()
+  const hostHeader = request.headers.get('host') || ''
+  const hostname = hostHeader.split(':')[0].toLowerCase()
+  if (hostname === 'www.tvojizlog.app') {
+    const url = request.nextUrl.clone()
+    url.protocol = 'https:'
+    url.hostname = 'tvojizlog.app'
+    return NextResponse.redirect(url, 301)
+  }
+
   const isPreviewHost =
-    process.env.NODE_ENV !== 'production' || host.endsWith('.run.app')
+    process.env.NODE_ENV !== 'production' || hostname.endsWith('.run.app')
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const cspHeader = buildCspHeader(nonce, isPreviewHost)
 

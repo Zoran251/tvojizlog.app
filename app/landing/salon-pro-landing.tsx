@@ -695,70 +695,10 @@ export default function SalonProLanding() {
               cijena="299€"
               period=" / godina"
               opis={`≈ ${(299 / 12).toFixed(2).replace('.', ',')}€ mjesečno · Ušteda ${Math.round(29.99 * 12 - 299)}€`}
-              zlatni={false}
-              isticanje={false}
-            >
-              <Link href="/registracija" style={{ textDecoration: 'none', marginTop: 'auto' }}>
-                <motion.div
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  style={{
-                    background: 'rgba(255,255,255,0.04)',
-                    color: 'rgba(255,255,255,0.6)',
-                    border: '0.5px solid rgba(212,175,55,0.15)',
-                    borderRadius: 30,
-                    padding: '14px 28px',
-                    fontWeight: 500,
-                    fontSize: 13,
-                    cursor: 'pointer',
-                    fontFamily: 'sans-serif',
-                    letterSpacing: '0.1em',
-                  }}
-                >
-                  Izaberi godišnju →
-                </motion.div>
-              </Link>
-            </PricingCard>
-
-            {/* Doživotna */}
-            <PricingCard
-              naziv="Doživotna licenca"
-              cijena={dozivotnaCijenaDisplay + '€'}
-              period={dozivotnaPeriodDisplay}
-              opis={promoVazi ? '✅ Promo kod Osnivac10 aktivan' : 'Plati jednom — koristi zauvijek.'}
               zlatni={true}
               isticanje={true}
             >
-              <div style={{ marginBottom: 12, marginTop: 'auto' }}>
-                  <div style={{ padding: '10px', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: 12, background: 'rgba(212,175,55,.04)', marginBottom: 12 }}>
-                    <div style={{ fontSize: 10, color: GOLD, fontWeight: 700, letterSpacing: '0.1em', marginBottom: 4 }}>🎯 AKCIJA ZA 10 NAJBRŽIH</div>
-                    <div style={{ fontSize: 11, color: 'rgba(245,240,232,.5)' }}>
-                      Unesi kod <strong style={{ color: GOLD }}>Osnivac10</strong> — 1.200€ → <strong style={{ color: GOLD }}>500€</strong>
-                    </div>
-                    <div style={{ fontSize: 10, color: 'rgba(212,175,55,.5)', marginTop: 4 }}>Preostalo još <strong style={{ color: GOLD }}>{promoVazi ? 9 : 10}</strong> licenci po ovoj akciji</div>
-                  </div>
-                <input
-                  type="text"
-                  placeholder="Promo kod"
-                  value={promoKod}
-                  onChange={e => setPromoKod(e.target.value)}
-                  style={{
-                    width: '100%',
-                    background: 'rgba(0,0,0,0.4)',
-                    border: promoVazi ? '0.5px solid rgba(212,175,55,0.5)' : '0.5px solid rgba(255,255,255,0.08)',
-                    borderRadius: 20,
-                    padding: '10px 16px',
-                    color: '#f5f0e8',
-                    fontSize: 12,
-                    outline: 'none',
-                    fontFamily: 'sans-serif',
-                    textAlign: 'center',
-                    letterSpacing: '0.1em',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-              <Link href="/registracija" style={{ textDecoration: 'none' }}>
+              <Link href="/registracija" style={{ textDecoration: 'none', marginTop: 'auto' }}>
                 <motion.div
                   whileHover={{ scale: 1.03, boxShadow: '0 12px 40px rgba(212,175,55,0.3)' }}
                   whileTap={{ scale: 0.97 }}
@@ -776,7 +716,7 @@ export default function SalonProLanding() {
                     boxShadow: '0 8px 30px rgba(212,175,55,0.15)',
                   }}
                 >
-                  Izaberi doživotnu →
+                  Izaberi godišnju →
                 </motion.div>
               </Link>
             </PricingCard>
@@ -809,45 +749,6 @@ export default function SalonProLanding() {
             <p style={{ color: 'rgba(255,255,255,0.18)', fontFamily: 'sans-serif', marginTop: 16, fontSize: '13px' }}>
               Kartica nije potrebna za probni period · Svi planovi uključuju sve funkcije
             </p>
-          </div>
-        </FadeIn>
-      </section>
-
-      <section className="lp-pricing" style={{ paddingBottom: '40px' }}>
-        <FadeIn>
-          <div style={{ textAlign: 'center' }}>
-            <div
-              className="lp-eyebrow"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                background: `${GOLD}14`,
-                border: `1px solid ${GOLD}33`,
-                borderRadius: 20,
-                padding: '6px 18px',
-                marginBottom: 20,
-              }}
-            >
-              <span style={{ color: GOLD, fontFamily: 'sans-serif', letterSpacing: '0.2em' }}>RECENZIJE</span>
-            </div>
-            <h2 style={{ fontSize: 'clamp(28px,5vw,44px)', fontWeight: 700, fontFamily: 'Georgia,serif', color: '#f5f0e8', margin: '0 0 32px' }}>
-              Šta kažu vlasnici salona
-            </h2>
-          </div>
-          <div style={{ display: 'flex', gap: 20, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {[
-              { name: 'Marija P.', salon: 'Salon Marija', rating: 5, text: 'Od kada koristim Tvoj Izlog, uštedim 3 sata dnevno na telefonu. Klijenti sami zakazuju, podsjetnici idu automatski — ja samo radim.', highlight: true },
-              { name: 'Marko J.', salon: 'Marko Barber', rating: 5, text: 'QR kod na izlogu je genijalna stvar. Prolaznici skeniraju i odmah zakažu. Nikad lakše.', highlight: false },
-              { name: 'Jelena N.', salon: 'Nail Art Studio', rating: 4, text: 'Lager me spasio — više ne naručujem na slijepo. Vidim tačno šta se troši i kada treba naručiti.', highlight: false },
-              { name: 'Ana K.', salon: 'Frizerski Studio Ana', rating: 5, text: 'Crna lista je fantastična. Više nema klijenata koji se ne pojave. Preporučujem svakom salonu!', highlight: true },
-            ].map(r => (
-              <div key={r.name} style={{ background: r.highlight ? 'linear-gradient(160deg,#1f1800,#0f0e00)' : CARD, border: `0.5px solid ${r.highlight ? GOLD : 'rgba(255,255,255,0.06)'}`, borderRadius: 20, padding: '28px 24px', width: 260, flexShrink: 0 }}>
-                <div style={{ fontSize: 14, color: GOLD, letterSpacing: '2px', marginBottom: 12 }}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</div>
-                <p style={{ fontSize: 13, color: 'rgba(245,240,232,.7)', lineHeight: 1.7, margin: '0 0 16px', fontFamily: 'sans-serif' }}>&ldquo;{r.text}&rdquo;</p>
-                <div style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', fontFamily: 'sans-serif' }}>{r.name} · {r.salon}</div>
-              </div>
-            ))}
           </div>
         </FadeIn>
       </section>
