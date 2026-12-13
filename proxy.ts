@@ -1,26 +1,56 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 
-function buildCspHeader(nonce: string): string {
+function getSupabaseOrigins(): { httpOrigin: string; wsOrigin: string } {
+  const { url } = getPublicSupabaseEnv()
+  try {
+    const parsed = new URL(url)
+    const wsProtocol = parsed.protocol === 'http:' ? 'ws:' : 'wss:'
+    return {
+      httpOrigin: parsed.origin,
+      wsOrigin: `${wsProtocol}//${parsed.host}`,
+    }
+  } catch {
+    return {
+      httpOrigin: 'https://*.supabase.co',
+      wsOrigin: 'wss://*.supabase.co',
+    }
+  }
+}
+
+function buildCspHeader(nonce: string, allowPreviewIframe: boolean): string {
+  const isProd = process.env.NODE_ENV === 'production'
+  const { httpOrigin, wsOrigin } = getSupabaseOrigins()
+  const scriptSrc = isProd
+    ? `script-src 'nonce-${nonce}' 'strict-dynamic'`
+    : `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval'`
+  const frameAncestors = allowPreviewIframe
+    ? "frame-ancestors 'self' https://aistudio.google.com https://*.google.com"
+    : "frame-ancestors 'none'"
+
   const directives = [
     "default-src 'self'",
-    `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval'`,
+    scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https:",
     "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    `connect-src 'self' ${httpOrigin} ${wsOrigin}`,
     "frame-src 'self' https://www.google.com https://maps.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    frameAncestors,
   ]
   return directives.join('; ')
 }
 
 export function proxy(request: NextRequest) {
+  const host = (request.headers.get('host') || '').split(':')[0].toLowerCase()
+  const isPreviewHost =
+    process.env.NODE_ENV !== 'production' || host.endsWith('.run.app')
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
-  const cspHeader = buildCspHeader(nonce)
+  const cspHeader = buildCspHeader(nonce, isPreviewHost)
 
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-nonce', nonce)
@@ -33,6 +63,9 @@ export function proxy(request: NextRequest) {
     response.headers.set('Content-Security-Policy', cspHeader)
   } else {
     response.headers.set('Content-Security-Policy-Report-Only', cspHeader)
+  }
+  if (!isPreviewHost) {
+    response.headers.set('X-Frame-Options', 'DENY')
   }
 
   return response

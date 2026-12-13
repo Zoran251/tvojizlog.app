@@ -18,14 +18,14 @@ async function ensureFirebase(): Promise<boolean> {
   const creds = getFirebaseCredentials()
   if (!creds) return false
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const admin = require('firebase-admin')
-    if (admin.getApps().length === 0) {
-      firebaseApp = admin.initializeApp({ credential: admin.credential.cert(creds) })
+    const { getApps, initializeApp, cert } = await import('firebase-admin/app')
+    const { getMessaging } = await import('firebase-admin/messaging')
+    if (getApps().length === 0) {
+      firebaseApp = initializeApp({ credential: cert(creds) })
     } else {
-      firebaseApp = admin.getApps()[0]
+      firebaseApp = getApps()[0]
     }
-    messaging = admin.messaging()
+    messaging = getMessaging(firebaseApp)
     return true
   } catch (e) {
     console.warn('[Firebase] init failed:', e instanceof Error ? e.message : e)

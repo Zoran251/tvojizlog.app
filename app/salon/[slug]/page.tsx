@@ -71,21 +71,34 @@ const getSalonPageBundle = cache(async (slug: string) => {
     }
   }
 
+  const publicColumns =
+    'id, naziv, slug, telefon, adresa, grad, opis, logo_url, boja_primarna, boja_sekundarna, boja_akcent, boja_font, tip, radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno'
+
   let { data: salonData, error: salonError } = await supabase
-    .from('saloni')
-    .select(
-      'id, naziv, slug, telefon, adresa, grad, opis, logo_url, boja_primarna, boja_sekundarna, boja_akcent, boja_font, tip, radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno'
-    )
+    .from('saloni_public')
+    .select(publicColumns)
     .eq('slug', slug)
     .maybeSingle()
+
+  if (salonError && /saloni_public|relation|does not exist|schema cache/i.test(salonError.message)) {
+    const legacySelect = await supabase
+      .from('saloni')
+      .select(publicColumns)
+      .eq('slug', slug)
+      .maybeSingle()
+    salonData = legacySelect.data
+    salonError = legacySelect.error
+  }
 
   if (salonError && /column|schema cache/i.test(salonError.message)) {
     const fallbackSalon = await supabase
       .from('saloni')
-      .select('*')
+      .select(
+        'id, naziv, slug, telefon, adresa, grad, opis, logo_url, boja_primarna, boja_sekundarna, boja_akcent, boja_font, tip, radno_od, radno_do'
+      )
       .eq('slug', slug)
       .maybeSingle()
-    salonData = fallbackSalon.data
+    salonData = fallbackSalon.data as typeof salonData
     salonError = fallbackSalon.error
   }
 

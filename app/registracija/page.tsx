@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { authPasswordViaApi } from '@/lib/auth-via-api'
@@ -7,6 +7,9 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/supabase'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
+import { waitForClientSession } from '@/lib/wait-client-session'
+import { isCustomerMetadata } from '@/lib/user-role'
+import { GoogleAuthButton } from '@/components/google-auth-button'
 
 const tipovi = ['Frizerski salon', 'Kozmetički salon', 'Salon za nokte', 'Spa / Wellness', 'Barbershop', 'Drugo']
 
@@ -34,9 +37,11 @@ function formatTipZaBazu(tipoviLista: string[]): string {
 function RegistracijaForm() {
   const searchParams = useSearchParams()
   const refInit = (searchParams.get('ref') ?? '').trim().slice(0, 32)
+  const googleParam = searchParams.get('google') === '1'
   const [korak, setKorak] = useState(1)
   const [loading, setLoading] = useState(false)
   const [greska, setGreska] = useState('')
+  const [googleSession, setGoogleSession] = useState<{ userId: string; email: string } | null>(null)
   const [forma, setForma] = useState<SalonRegistrationForm>({
     naziv: '',
     email: '',
@@ -48,8 +53,48 @@ function RegistracijaForm() {
     prihvatioUslove: false,
   })
 
+  useEffect(() => {
+    if (!googleParam) return
+    let cancelled = false
+
+    const hydrateGoogleSession = async () => {
+      const session = await waitForClientSession(10, 80)
+      if (cancelled || !session?.user) return
+
+      const { data: existingSalon } = await supabase
+        .from('saloni')
+        .select('id')
+        .eq('id', session.user.id)
+        .maybeSingle()
+
+      if (cancelled) return
+      if (existingSalon) {
+        window.location.href = '/dashboard'
+        return
+      }
+
+      if (isCustomerMetadata(session.user)) {
+        setGreska('Ovaj Google nalog je već registrovan kao nalog kupca. Za kreiranje salona koristite drugi nalog.')
+        return
+      }
+
+      const googleEmail = (session.user.email || '').trim()
+      setGoogleSession({ userId: session.user.id, email: googleEmail })
+      setForma((prev) => ({
+        ...prev,
+        email: prev.email || googleEmail,
+      }))
+    }
+
+    void hydrateGoogleSession()
+    return () => {
+      cancelled = true
+    }
+  }, [googleParam])
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForma({ ...forma, [e.target.name]: e.target.value })
+    const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value
+    setForma((prev) => ({ ...prev, [e.target.name]: val }))
     setGreska('')
   }
 
@@ -65,7 +110,93 @@ function RegistracijaForm() {
     setLoading(true)
     setGreska('')
     const tipBaza = formatTipZaBazu(forma.tipovi)
+    const referalBody = forma.referalKod.trim().slice(0, 32)
     try {
+      if (googleSession) {
+        const session = await waitForClientSession()
+        if (!session?.user) {
+          setGreska('Google sesija je istekla. Pokušaj ponovo da se prijaviš putem Google-a.')
+          setLoading(false)
+          return
+        }
+        const email = (session.user.email || googleSession.email).trim()
+        const res2 = await fetch('/api/salon/register-initial', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            userId: session.user.id,
+            naziv: forma.naziv.trim(),
+            email,
+            telefon: forma.telefon.trim(),
+            grad: forma.grad.trim(),
+            tip: tipBaza,
+            referalKod: referalBody || undefined,
+            prihvatioUslove: forma.prihvatioUslove,
+          }),
+        })
+        const j2 = (await res2.json().catch(() => ({}))) as { error?: string }
+        if (res2.ok) {
+          window.location.href = '/dashboard'
+          return
+        }
+        if (res2.status !== 503) {
+          setGreska(formatAuthError(j2.error || 'Kreiranje salona nije uspelo.', 'salon-register'))
+          setLoading(false)
+          return
+        }
+        // Fallback za okruženje bez SUPABASE_SERVICE_ROLE_SECRET preko aktivne sesije
+        const baseSlug = fallbackSalonSlug(buildSalonSlug(forma.naziv))
+        let slug = baseSlug
+        let suffix = 2
+        while (true) {
+          const { data: rpcAvailable, error: rpcErr } = await supabase.rpc('check_salon_slug_available', {
+            p_slug: slug,
+          })
+          if (!rpcErr && typeof rpcAvailable === 'boolean') {
+            if (rpcAvailable) break
+          } else {
+            const pubCheck = await supabase
+              .from('saloni_public' as 'saloni')
+              .select('id')
+              .eq('slug', slug)
+              .maybeSingle()
+            if (!pubCheck.error) {
+              if (!pubCheck.data) break
+            } else {
+              const { data: existingSlug } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
+              if (!existingSlug) break
+            }
+          }
+          slug = `${baseSlug}-${suffix}`
+          suffix += 1
+        }
+        const insertRow = {
+          id: session.user.id,
+          naziv: forma.naziv.trim(),
+          slug,
+          email,
+          telefon: forma.telefon.trim(),
+          grad: forma.grad.trim(),
+          tip: tipBaza,
+          aktivan: true,
+          prihvatio_uslove: forma.prihvatioUslove,
+          uslovi_prihvacen_at: forma.prihvatioUslove ? new Date().toISOString() : null,
+          ...(referalBody ? { referal_kod_prijava: referalBody } : {}),
+        } as Database['public']['Tables']['saloni']['Insert']
+
+        const { error: salonError } = await supabase.from('saloni').insert(insertRow)
+        if (salonError) {
+          setGreska(formatAuthError(salonError.message, 'salon-register'))
+          setLoading(false)
+          return
+        }
+        window.location.href = '/dashboard'
+        return
+      }
+
       const email = forma.email.trim()
       const r = await authPasswordViaApi('signup', email, forma.lozinka, { app_role: 'salon_owner' })
       if (r.error) {
@@ -78,8 +209,6 @@ function RegistracijaForm() {
         setLoading(false)
         return
       }
-
-      const referalBody = forma.referalKod.trim().slice(0, 32)
 
       if (!r.serverReturnedSession) {
         const res2 = await fetch('/api/salon/register-initial', {
@@ -94,6 +223,7 @@ function RegistracijaForm() {
             tip: tipBaza,
             referalKod: referalBody || undefined,
             prihvatioUslove: forma.prihvatioUslove,
+            signup_proof: r.signup_proof || undefined,
           }),
         })
         const j2 = (await res2.json()) as { error?: string }
@@ -135,18 +265,36 @@ function RegistracijaForm() {
       let suffix = 2
 
       while (true) {
-        const { data: existingSlug, error: slugCheckError } = await supabase
-          .from('saloni')
-          .select('id')
-          .eq('slug', slug)
-          .maybeSingle()
+        const { data: rpcAvailable, error: rpcErr } = await supabase.rpc('check_salon_slug_available', {
+          p_slug: slug,
+        })
 
-        if (slugCheckError) {
-          setGreska(formatAuthError(slugCheckError.message, 'salon-register'))
-          setLoading(false)
-          return
+        if (!rpcErr && typeof rpcAvailable === 'boolean') {
+          if (rpcAvailable) break
+        } else {
+          const pubCheck = await supabase
+            .from('saloni_public' as 'saloni')
+            .select('id')
+            .eq('slug', slug)
+            .maybeSingle()
+
+          if (!pubCheck.error) {
+            if (!pubCheck.data) break
+          } else {
+            const { data: existingSlug, error: slugCheckError } = await supabase
+              .from('saloni')
+              .select('id')
+              .eq('slug', slug)
+              .maybeSingle()
+
+            if (slugCheckError) {
+              setGreska(formatAuthError(slugCheckError.message, 'salon-register'))
+              setLoading(false)
+              return
+            }
+            if (!existingSlug) break
+          }
         }
-        if (!existingSlug) break
 
         slug = `${baseSlug}-${suffix}`
         suffix += 1
@@ -251,6 +399,28 @@ function RegistracijaForm() {
                 ))}
               </div>
               <button className="submit-btn" disabled={forma.tipovi.length === 0} onClick={() => setKorak(2)}>Nastavi →</button>
+
+              {!googleSession && (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '18px 0' }}>
+                    <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.1)' }} />
+                    <span style={{ fontSize: '12px', color: 'rgba(245,240,232,.35)' }}>ili</span>
+                    <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.1)' }} />
+                  </div>
+                  <GoogleAuthButton
+                    intent="salon"
+                    referalKod={forma.referalKod}
+                    label="Registruj salon sa Google-om"
+                    onError={(msg) => setGreska(msg)}
+                  />
+                </>
+              )}
+
+              {greska && (
+                <div role="alert" style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.3)', borderRadius: '10px', padding: '12px 16px', marginTop: '14px', fontSize: '13px', color: '#ff6b6b' }}>
+                  <span aria-hidden="true">⚠️ </span>{greska}
+                </div>
+              )}
             </div>
           )}
 
@@ -258,8 +428,14 @@ function RegistracijaForm() {
             <div style={{ animation: 'fadeUp .4s ease' }}>
               <div style={{ marginBottom: '28px' }}>
                 <div style={{ fontSize: '12px', color: '#d4af37', letterSpacing: '.5px', marginBottom: '8px' }}>KORAK 2 OD 2</div>
-                <h1 style={{ fontSize: '26px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>Kreiraj tvoj salon</h1>
-                <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.4)', lineHeight: 1.6 }}>Ovi podaci će biti prikazani na tvojoj landing page.</p>
+                <h1 style={{ fontSize: '26px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>
+                  {googleSession ? 'Završi kreiranje salona' : 'Kreiraj tvoj salon'}
+                </h1>
+                <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.4)', lineHeight: 1.6 }}>
+                  {googleSession
+                    ? 'Google nalog je povezan. Unesi samo naziv salona i osnovne detalje.'
+                    : 'Ovi podaci će biti prikazani na tvojoj landing page.'}
+                </p>
               </div>
               {!isSupabaseConfigured() && (
                 <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.35)', borderRadius: '12px', padding: '14px 16px', marginBottom: '20px', fontSize: '13px', color: 'rgba(245,240,232,.85)', lineHeight: 1.6 }}>
@@ -267,12 +443,23 @@ function RegistracijaForm() {
                 </div>
               )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '28px' }}>
-                {([
-                  { label: 'NAZIV SALONA', name: 'naziv', type: 'text', placeholder: 'npr. Salon Elegance' },
-                  { label: 'EMAIL ADRESA', name: 'email', type: 'email', placeholder: 'salon@email.com' },
-                  { label: 'LOZINKA', name: 'lozinka', type: 'password', placeholder: 'Minimalno 6 karaktera' },
-                ] satisfies SalonRegistrationField[]).map(f => (
+              {googleSession && (
+                <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.28)', borderRadius: '12px', padding: '12px 14px', marginBottom: '18px', fontSize: '13px', color: 'rgba(245,240,232,.82)' }}>
+                  Povezan Google nalog: <span style={{ color: '#d4af37', fontWeight: 500 }}>{googleSession.email}</span>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
+                {(googleSession
+                  ? ([
+                      { label: 'NAZIV SALONA', name: 'naziv', type: 'text', placeholder: 'npr. Salon Elegance' },
+                    ] satisfies SalonRegistrationField[])
+                  : ([
+                      { label: 'NAZIV SALONA', name: 'naziv', type: 'text', placeholder: 'npr. Salon Elegance' },
+                      { label: 'EMAIL ADRESA', name: 'email', type: 'email', placeholder: 'salon@email.com' },
+                      { label: 'LOZINKA', name: 'lozinka', type: 'password', placeholder: 'Min. 8 znakova (slovo i broj)' },
+                    ] satisfies SalonRegistrationField[])
+                ).map(f => (
                   <div key={f.name}>
                     <label style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: '6px', letterSpacing: '.3px' }}>{f.label}</label>
                     <input name={f.name} type={f.type} placeholder={f.placeholder} value={forma[f.name]} onChange={handleChange} />
@@ -301,7 +488,6 @@ function RegistracijaForm() {
                     <input name="grad" placeholder="Beograd" value={forma.grad} onChange={handleChange} />
                   </div>
                 </div>
-</div>
                 <div>
                   <label style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', lineHeight: 1.5, marginTop: '4px' }}>
                     <input
@@ -317,21 +503,26 @@ function RegistracijaForm() {
                     </span>
                   </label>
                 </div>
+              </div>
 
-                {greska && (
+              {greska && (
                 <div role="alert" style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.3)', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px', fontSize: '13px', color: '#ff6b6b' }}>
                   <span aria-hidden="true">⚠️ </span>{greska}
                 </div>
               )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <button className="submit-btn" disabled={!forma.naziv || !forma.email || !forma.lozinka || !forma.prihvatioUslove || loading} onClick={handleSubmit}>
+                <button
+                  className="submit-btn"
+                  disabled={!forma.naziv.trim() || (!googleSession && (!forma.email || !forma.lozinka)) || !forma.prihvatioUslove || loading}
+                  onClick={handleSubmit}
+                >
                   {loading
                     ? <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
                       <span style={{ width: '16px', height: '16px', border: '2px solid rgba(10,10,10,.3)', borderTop: '2px solid #0a0a0a', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
                       Kreiramo tvoj salon...
                     </span>
-                    : 'Kreiraj salon besplatno →'}
+                    : googleSession ? 'Završi i otvori dashboard →' : 'Kreiraj salon besplatno →'}
                 </button>
                 <button className="back-btn" onClick={() => setKorak(1)}>← Nazad</button>
               </div>

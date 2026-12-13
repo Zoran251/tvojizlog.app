@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { sendSalonAdminEmail } from '@/lib/email/salon-admin-notify'
 import { ensureSalonClientForCustomer } from '@/lib/ensure-customer-salon-client'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
@@ -8,6 +9,9 @@ import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabas
 import { formatDatumVrijemeBelgrad, naivniBelgradDatumVremeUUtcIso } from '@/lib/termin-belgrade-vreme'
 import { computeNextStrikeDates, normalizePhone, resolveActiveBlacklistStatus } from '@/lib/blacklist'
 import { checkEmployeeShiftAndBreak } from '@/lib/zaposleni-schedule'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken } from '@/lib/salon-auth'
+import { isUuid, UUID_REGEX } from '@/lib/validation'
 
 function getAnonClient() {
   const { url: supabaseUrl, anonKey: supabaseAnonKey, ok } = getPublicSupabaseEnv()
@@ -34,15 +38,12 @@ function classifyTerminPoslovnaGreška(msg: string): 'radno' | 'van_smjene' | 'p
   return null
 }
 
-function getAuthToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (authHeader?.toLowerCase().startsWith('bearer ')) {
-    const token = authHeader.slice(7).trim()
-    if (token) return token
-  }
-  const { searchParams } = new URL(request.url)
-  return searchParams.get('auth_token')
-}
+const patchAppointmentSchema = z.object({
+  datum_vrijeme: z.string().trim().min(10).max(64).optional(),
+  usluga_id: z.string().trim().regex(UUID_REGEX, 'Neispravan ID usluge.').nullable().optional().or(z.literal('')),
+  zaposleni_id: z.string().trim().regex(UUID_REGEX, 'Neispravan ID zaposlenog.').nullable().optional().or(z.literal('')),
+  napomena: z.string().trim().max(500, 'Napomena može imati najviše 500 znakova.').nullable().optional(),
+})
 
 const MINUTES_WARN = 180
 const MINUTES_BLACKLIST = 30
@@ -61,21 +62,32 @@ type RouteCtx = { params: Promise<{ id: string }> }
 /** Otkazivanje termina od strane kupca (bez posledica ≥3h, upozorenje <3h, crna lista za ponavljanje ili ≤30 min). */
 export async function DELETE(request: Request, context: RouteCtx) {
   try {
+    const rl = await rateLimitByIpDistributed(request, 'clients-appointments-delete', {
+      maxRequests: 25,
+      windowMs: 60_000,
+    })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+    }
+
     const { ok: envOk } = getPublicSupabaseEnv()
     if (!envOk) {
       return NextResponse.json({ error: SUPABASE_PUBLIC_ENV_MISSING }, { status: 500 })
     }
 
-    const terminId = (await context.params).id
-    if (!terminId) {
-      return NextResponse.json({ error: 'Nedostaje id termina.' }, { status: 400 })
+    const terminId = (await context.params).id?.trim() || ''
+    if (!terminId || !isUuid(terminId)) {
+      return NextResponse.json({ error: 'Neispravan id termina.' }, { status: 400 })
     }
 
-    const authToken = getAuthToken(request)
+    const authToken = getBearerToken(request)
     const url = new URL(request.url)
-    const salonId = url.searchParams.get('salon_id')
-    if (!authToken || !salonId) {
-      return NextResponse.json({ error: 'Nedostaju auth token ili salon_id.' }, { status: 400 })
+    const salonId = url.searchParams.get('salon_id')?.trim() || ''
+    if (!authToken) {
+      return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
+    }
+    if (!salonId || !isUuid(salonId)) {
+      return NextResponse.json({ error: 'Neispravan salon_id.' }, { status: 400 })
     }
 
     const anonClient = getAnonClient()
@@ -106,8 +118,12 @@ export async function DELETE(request: Request, context: RouteCtx) {
 
     if (cancelRpcError) {
       if (!isMissingRpcFunction(cancelRpcError.message)) {
-        const status = /nije pronađen|nije povezan|ne pripada/i.test(cancelRpcError.message) ? 404 : 500
-        return NextResponse.json({ error: cancelRpcError.message }, { status })
+        const isNotFound = /nije pronađen|nije povezan|ne pripada/i.test(cancelRpcError.message)
+        console.error('[clients/appointments] cancel RPC error:', cancelRpcError.message)
+        return NextResponse.json(
+          { error: isNotFound ? 'Termin nije pronađen.' : 'Otkazivanje termina nije uspjelo.' },
+          { status: isNotFound ? 404 : 500 },
+        )
       }
     }
 
@@ -161,7 +177,10 @@ export async function DELETE(request: Request, context: RouteCtx) {
         .eq('id', terminId)
         .maybeSingle()
 
-      if (terminError) return NextResponse.json({ error: terminError.message }, { status: 500 })
+      if (terminError) {
+        console.error('[clients/appointments] termin lookup error:', terminError.message)
+        return NextResponse.json({ error: 'Greška pri pretrazi termina.' }, { status: 500 })
+      }
       if (!termin || termin.salon_id !== salonId || termin.client_id !== clientData.id) {
         return NextResponse.json({ error: 'Termin nije pronađen.' }, { status: 404 })
       }
@@ -182,11 +201,8 @@ export async function DELETE(request: Request, context: RouteCtx) {
 
       if (tier === 'blacklist' && !hasServiceRoleKey()) {
         return NextResponse.json(
-          {
-            error:
-              'Kasno otkazivanje zahteva administratorski ključ na serveru (SUPABASE_SERVICE_ROLE_SECRET). Kontaktirajte podršku.',
-          },
-          { status: 503 }
+          { error: 'Kasno otkazivanje trenutno nije moguće obraditi. Kontaktirajte podršku.' },
+          { status: 503 },
         )
       }
 
@@ -194,17 +210,33 @@ export async function DELETE(request: Request, context: RouteCtx) {
 
       if (tier === 'blacklist') {
         const normTel = normalizePhone(clientData.telefon)
-        const { data: existingRows } = await service
+        const orFilters = [`auth_user_id.eq.${userData.user.id}`]
+        if (normTel) orFilters.push(`telefon_norm.eq.${normTel}`)
+
+        let existingRows: Array<Record<string, unknown>> | null = null
+        const { data: normRows, error: normErr } = await service
           .from('kupci_crna_lista')
           .select('*')
+          .or(orFilters.join(','))
           .order('created_at', { ascending: false })
-          .limit(200)
+          .limit(20)
 
-        const existing = (existingRows || []).find(
-          (r: Record<string, unknown>) =>
+        if (!normErr && normRows) {
+          existingRows = normRows as Array<Record<string, unknown>>
+        } else {
+          const { data: fallbackRows } = await service
+            .from('kupci_crna_lista')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(200)
+          existingRows = (fallbackRows || []) as Array<Record<string, unknown>>
+        }
+
+        const existing = existingRows.find(
+          (r) =>
             r.auth_user_id === userData.user.id ||
             (normTel && normalizePhone(String(r.telefon || '')) === normTel),
-        ) as Record<string, unknown> | undefined
+        )
 
         const prevCount = existing ? Number(existing.broj_prekrsaja ?? 1) : 0
         const strike = computeNextStrikeDates(prevCount)
@@ -242,9 +274,10 @@ export async function DELETE(request: Request, context: RouteCtx) {
             })
 
         if (blErr) {
+          console.error('[clients/appointments] blacklist insert error:', blErr.message)
           return NextResponse.json(
-            { error: `Termin je otkazan, ali zapis u crnoj listi nije uspeo: ${blErr.message}` },
-            { status: 500 }
+            { error: 'Termin je otkazan, ali obrada statusa nije završena.' },
+            { status: 500 },
           )
         }
       }
@@ -267,7 +300,6 @@ export async function DELETE(request: Request, context: RouteCtx) {
           ? 'SalonPro: termin otkazan — upozorenje'
           : 'SalonPro: termin otkazan'
 
-    // 📧 E-mail salona (Resend) — primarni kanal dok WhatsApp nije aktivan
     try {
       void sendSalonAdminEmail({ subject: emailPredmet, text: adminPoruka }).catch((err) => {
         console.error('[appointments] Email cancellation notification failed:', err)
@@ -276,7 +308,6 @@ export async function DELETE(request: Request, context: RouteCtx) {
       console.error('[appointments] Cancellation email error:', emailErr)
     }
 
-    // 🔔 WhatsApp (Twilio) — kada budu podešeni ključevi i broj
     try {
       const adminPhone = process.env.SALON_ADMIN_WHATSAPP_NUMBER
       if (adminPhone && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
@@ -297,8 +328,7 @@ export async function DELETE(request: Request, context: RouteCtx) {
           : 'Termin je otkazan kasno (1. prekršaj). Nalog je blokiran na 7 dana. Možete podnijeti žalbu administratoru.'
 
     const messages: Record<string, string> = {
-      no_penalty:
-        'Termin je otkazan. Hvala što ste nas obavestili na vreme.',
+      no_penalty: 'Termin je otkazan. Hvala što ste nas obavestili na vreme.',
       late_warning:
         'Termin je otkazan manje od 3 sata pre početka. Ovo je upozorenje: ako još jednom otkažete kasno, nalog može biti blokiran.',
       blacklist: customMessage || blacklistLevelText,
@@ -311,29 +341,40 @@ export async function DELETE(request: Request, context: RouteCtx) {
       message: messages[tier] ?? 'Termin je otkazan.',
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Greška servera.'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[clients/appointments] DELETE error:', error instanceof Error ? error.message : error)
+    return NextResponse.json({ error: 'Greška servera.' }, { status: 500 })
   }
 }
 
 /** Izmena datuma/vremena, usluge ili napomene (samo ako je preostalo više od 30 min do termina). */
 export async function PATCH(request: Request, context: RouteCtx) {
   try {
+    const rl = await rateLimitByIpDistributed(request, 'clients-appointments-patch', {
+      maxRequests: 30,
+      windowMs: 60_000,
+    })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+    }
+
     const { ok: envOk } = getPublicSupabaseEnv()
     if (!envOk) {
       return NextResponse.json({ error: SUPABASE_PUBLIC_ENV_MISSING }, { status: 500 })
     }
 
-    const terminId = (await context.params).id
-    if (!terminId) {
-      return NextResponse.json({ error: 'Nedostaje id termina.' }, { status: 400 })
+    const terminId = (await context.params).id?.trim() || ''
+    if (!terminId || !isUuid(terminId)) {
+      return NextResponse.json({ error: 'Neispravan id termina.' }, { status: 400 })
     }
 
-    const authToken = getAuthToken(request)
+    const authToken = getBearerToken(request)
     const url = new URL(request.url)
-    const salonId = url.searchParams.get('salon_id')
-    if (!authToken || !salonId) {
-      return NextResponse.json({ error: 'Nedostaju auth token ili salon_id.' }, { status: 400 })
+    const salonId = url.searchParams.get('salon_id')?.trim() || ''
+    if (!authToken) {
+      return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
+    }
+    if (!salonId || !isUuid(salonId)) {
+      return NextResponse.json({ error: 'Neispravan salon_id.' }, { status: 400 })
     }
 
     const anonClient = getAnonClient()
@@ -357,12 +398,15 @@ export async function PATCH(request: Request, context: RouteCtx) {
     }
     const clientData = ensured.client
 
-    const body = (await request.json()) as {
-      datum_vrijeme?: string
-      usluga_id?: string | null
-      zaposleni_id?: string | null
-      napomena?: string | null
+    const rawBody = await request.json().catch(() => null)
+    const parsed = patchAppointmentSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Neispravni podaci za izmenu termina.' },
+        { status: 400 },
+      )
     }
+    const body = parsed.data
 
     const { data: termin, error: terminError } = await userClient
       .from('termini')
@@ -372,7 +416,10 @@ export async function PATCH(request: Request, context: RouteCtx) {
       .eq('client_id', clientData.id)
       .maybeSingle()
 
-    if (terminError) return NextResponse.json({ error: terminError.message }, { status: 500 })
+    if (terminError) {
+      console.error('[clients/appointments] find error:', terminError.message)
+      return NextResponse.json({ error: 'Pretraga termina nije uspjela.' }, { status: 500 })
+    }
     if (!termin) {
       return NextResponse.json({ error: 'Termin nije pronađen.' }, { status: 404 })
     }
@@ -384,20 +431,35 @@ export async function PATCH(request: Request, context: RouteCtx) {
     if (minutesUntilStart(termin.datum_vrijeme as string) <= MINUTES_BLACKLIST) {
       return NextResponse.json(
         { error: 'Izmena nije moguća: do termina je ostalo 30 minuta ili manje.' },
-        { status: 400 }
+        { status: 400 },
       )
     }
 
     const patch: Record<string, string | null> = {}
-    if (typeof body.datum_vrijeme === 'string' && body.datum_vrijeme.trim()) {
-      const raw = body.datum_vrijeme.trim()
-      patch.datum_vrijeme = naivniBelgradDatumVremeUUtcIso(raw) ?? raw
+    if (body.datum_vrijeme) {
+      const normalized = naivniBelgradDatumVremeUUtcIso(body.datum_vrijeme) ?? body.datum_vrijeme
+      if (Number.isNaN(new Date(normalized).getTime())) {
+        return NextResponse.json({ error: 'Neispravan datum i vrijeme.' }, { status: 400 })
+      }
+      patch.datum_vrijeme = normalized
     }
     if (body.usluga_id !== undefined) {
-      patch.usluga_id = body.usluga_id === null || body.usluga_id === '' ? null : String(body.usluga_id)
+      const uslugaId = body.usluga_id === null || body.usluga_id === '' ? null : body.usluga_id
+      if (uslugaId) {
+        const { data: uslugaRow } = await userClient
+          .from('usluge')
+          .select('id')
+          .eq('id', uslugaId)
+          .eq('salon_id', salonId)
+          .maybeSingle()
+        if (!uslugaRow) {
+          return NextResponse.json({ error: 'Usluga nije pronađena u ovom salonu.' }, { status: 400 })
+        }
+      }
+      patch.usluga_id = uslugaId
     }
     if (body.zaposleni_id !== undefined) {
-      const zaposleniId = body.zaposleni_id === null || body.zaposleni_id === '' ? null : String(body.zaposleni_id)
+      const zaposleniId = body.zaposleni_id === null || body.zaposleni_id === '' ? null : body.zaposleni_id
       if (zaposleniId) {
         const { data: zaposleni, error: zaposleniError } = await userClient
           .from('zaposleni')
@@ -406,13 +468,16 @@ export async function PATCH(request: Request, context: RouteCtx) {
           .eq('salon_id', salonId)
           .eq('aktivan', true)
           .maybeSingle()
-        if (zaposleniError) return NextResponse.json({ error: zaposleniError.message }, { status: 500 })
+        if (zaposleniError) {
+          console.error('[clients/appointments] staff lookup error:', zaposleniError.message)
+          return NextResponse.json({ error: 'Provjera zaposlenog nije uspjela.' }, { status: 500 })
+        }
         if (!zaposleni) return NextResponse.json({ error: 'Zaposleni nije pronađen za ovaj salon.' }, { status: 400 })
       }
       patch.zaposleni_id = zaposleniId
     }
     if (body.napomena !== undefined) {
-      patch.napomena = body.napomena === null ? null : String(body.napomena).trim() || null
+      patch.napomena = body.napomena === null ? null : body.napomena || null
     }
 
     if (Object.keys(patch).length === 0) {
@@ -466,31 +531,32 @@ export async function PATCH(request: Request, context: RouteCtx) {
       if (biz === 'radno') {
         return NextResponse.json(
           { error: 'Salon ne radi u izabrano vreme ili je zatvoren tog dana. Izaberite drugi termin.' },
-          { status: 409 }
+          { status: 409 },
         )
       }
       if (biz === 'van_smjene') {
         return NextResponse.json(
           { error: 'Izabrani zaposleni ne radi u tom terminu (van smjene). Izaberite drugo vreme.' },
-          { status: 409 }
+          { status: 409 },
         )
       }
       if (biz === 'pauza') {
         return NextResponse.json(
           { error: 'Izabrani zaposleni je na pauzi u tom terminu. Izaberite drugo vreme.' },
-          { status: 409 }
+          { status: 409 },
         )
       }
       if (biz === 'preklapanje') {
         return NextResponse.json(
           { error: 'Ovaj termin je zauzet za izabranog zaposlenog. Izaberite drugo vreme.' },
-          { status: 409 }
+          { status: 409 },
         )
       }
-      return NextResponse.json({ error: updErr.message }, { status: 500 })
+      console.error('[clients/appointments] update error:', updErr.message)
+      return NextResponse.json({ error: 'Izmena termina nije uspjela.' }, { status: 500 })
     }
 
-    if (typeof body.datum_vrijeme === 'string' && body.datum_vrijeme.trim() && patch.datum_vrijeme) {
+    if (body.datum_vrijeme && patch.datum_vrijeme) {
       const oldTime = termin.datum_vrijeme as string
       const newTime = patch.datum_vrijeme as string
       const adminPoruka = `🔄 PROMENA VREMENA TERMINA\n\nKlijent: ${clientData.ime}\nStaro vreme: ${formatDatumVrijemeBelgrad(oldTime)}\nNovo vreme: ${formatDatumVrijemeBelgrad(newTime)}\n\nProverite dashboard!`
@@ -518,10 +584,10 @@ export async function PATCH(request: Request, context: RouteCtx) {
         console.error('[appointments] Reschedule notification error:', notifErr)
       }
     }
-    
+
     return NextResponse.json({ success: true })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Greška servera.'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[clients/appointments] PATCH error:', error instanceof Error ? error.message : error)
+    return NextResponse.json({ error: 'Greška servera.' }, { status: 500 })
   }
 }

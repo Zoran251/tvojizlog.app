@@ -37,19 +37,27 @@ export interface AppealTokenPayload {
   exp: number
 }
 
-function getHmacSecret(): string {
-  const envSecret =
-    process.env.SUPABASE_SERVICE_ROLE_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.CRON_SECRET ||
-    process.env.JWT_SECRET
-  if (envSecret && envSecret.trim()) return envSecret.trim()
-
-  const g = globalThis as unknown as { __salonProAppealSecret?: string }
-  if (!g.__salonProAppealSecret) {
-    g.__salonProAppealSecret = crypto.randomBytes(32).toString('hex')
+function getAppealHmacKey(): Buffer {
+  const dedicated = process.env.APPEAL_TOKEN_SECRET?.trim()
+  if (dedicated) {
+    return crypto.createHash('sha256').update(dedicated).digest()
   }
-  return g.__salonProAppealSecret
+
+  const baseSecret =
+    process.env.SUPABASE_SERVICE_ROLE_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.CRON_SECRET?.trim() ||
+    process.env.JWT_SECRET?.trim()
+
+  if (baseSecret) {
+    return crypto.createHmac('sha256', baseSecret).update('salon-pro:appeal-token:v1').digest()
+  }
+
+  const g = globalThis as unknown as { __salonProAppealKey?: Buffer }
+  if (!g.__salonProAppealKey) {
+    g.__salonProAppealKey = crypto.randomBytes(32)
+  }
+  return g.__salonProAppealKey
 }
 
 export function normalizePhone(p: string | null | undefined): string {
@@ -136,7 +144,7 @@ export function signAppealToken(payload: Omit<AppealTokenPayload, 'exp'>, ttlMin
     exp: Date.now() + ttlMinutes * 60_000,
   }
   const body = Buffer.from(JSON.stringify(full), 'utf8').toString('base64url')
-  const sig = crypto.createHmac('sha256', getHmacSecret()).update(body).digest('base64url')
+  const sig = crypto.createHmac('sha256', getAppealHmacKey()).update(body).digest('base64url')
   return `${body}.${sig}`
 }
 
@@ -147,7 +155,7 @@ export function verifyAppealToken(token: string | null | undefined): AppealToken
   const [body, sig] = parts
   if (!body || !sig) return null
 
-  const expected = crypto.createHmac('sha256', getHmacSecret()).update(body).digest('base64url')
+  const expected = crypto.createHmac('sha256', getAppealHmacKey()).update(body).digest('base64url')
   const sigBuf = Buffer.from(sig)
   const expBuf = Buffer.from(expected)
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
@@ -174,7 +182,7 @@ export async function resolveActiveBlacklistStatus(
   const uid = opts.authUserId || null
   const normTel = normalizePhone(opts.telefon)
 
-  // 1) Pokušaj novu RPC funkciju ako je migracija primijenjena
+  // 1) Pokušaj RPC funkciju iz migracije
   const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('get_customer_blacklist_status', {
     p_uid: uid,
     p_telefon: normTel || null,
@@ -198,7 +206,7 @@ export async function resolveActiveBlacklistStatus(
     return { blocked: false }
   }
 
-  // 2) Fallback upit direktno nad kupci_crna_lista (radi i ako RPC još nije u bazi)
+  // 2) Fallback upit — koristi indeksirani filter po auth_user_id i telefon_norm kada postoje
   let lookupPhone = normTel
   if (!lookupPhone && uid) {
     const { data: kn } = await supabaseAdmin
@@ -209,18 +217,39 @@ export async function resolveActiveBlacklistStatus(
     if (kn?.telefon) lookupPhone = normalizePhone(String(kn.telefon))
   }
 
-  const { data: rows, error: selErr } = await supabaseAdmin
-    .from('kupci_crna_lista')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(200)
+  let rows: Array<Record<string, unknown>> | null = null
+  const orFilters: string[] = []
+  if (uid) orFilters.push(`auth_user_id.eq.${uid}`)
+  if (lookupPhone) orFilters.push(`telefon_norm.eq.${lookupPhone}`)
 
-  if (selErr || !rows) {
-    return { blocked: false }
+  if (orFilters.length > 0) {
+    const { data: indexedRows, error: idxErr } = await supabaseAdmin
+      .from('kupci_crna_lista')
+      .select('*')
+      .or(orFilters.join(','))
+      .order('created_at', { ascending: false })
+      .limit(50)
+
+    if (!idxErr && indexedRows) {
+      rows = indexedRows as Array<Record<string, unknown>>
+    }
+  }
+
+  if (!rows) {
+    const { data: fallbackRows, error: selErr } = await supabaseAdmin
+      .from('kupci_crna_lista')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200)
+
+    if (selErr || !fallbackRows) {
+      return { blocked: false }
+    }
+    rows = fallbackRows as Array<Record<string, unknown>>
   }
 
   const nowMs = Date.now()
-  for (const row of rows as Array<Record<string, unknown>>) {
+  for (const row of rows) {
     const isActiveFlag = row.aktivan === undefined || row.aktivan === null ? true : Boolean(row.aktivan)
     if (!isActiveFlag) continue
     const until = typeof row.blocked_until === 'string' ? row.blocked_until : null

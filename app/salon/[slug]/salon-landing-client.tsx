@@ -15,6 +15,7 @@ import {
 } from '@/lib/termin-belgrade-vreme'
 import { DEFAULT_BRAND_COLORS, hexToRgba } from '@/lib/hex-color'
 import { formatEmployeeScheduleBadges } from '@/lib/zaposleni-schedule'
+import { GoogleAuthButton } from '@/components/google-auth-button'
 import {
   employeeInitials,
   type BookingNotification,
@@ -198,6 +199,7 @@ export default function SalonLandingClient({
   const notifBellRef = useRef<HTMLDivElement | null>(null)
   const knownNotifIdsRef = useRef<Set<string>>(new Set())
   const notifPrimedRef = useRef(false)
+  const zakaziAutoOpenedRef = useRef(false)
   const uslugeAnchorRef = useRef<HTMLDivElement | null>(null)
   const formaZakazivanjeRef = useRef<HTMLDivElement | null>(null)
   const podaciAnchorRef = useRef<HTMLDivElement | null>(null)
@@ -384,9 +386,12 @@ export default function SalonLandingClient({
           return
         }
 
-        const params = new URLSearchParams({ auth_token: token, salon_id: salon.id })
+        const params = new URLSearchParams({ salon_id: salon.id })
         if (prikaziSvaObavestenja) params.set('notifications', 'all')
-        const res = await fetch(`/api/clients/me?${params.toString()}`, { cache: 'no-store' })
+        const res = await fetch(`/api/clients/me?${params.toString()}`, {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${token}` },
+        })
         const data = (await res.json()) as { error?: string } & Partial<ClientSummary>
         if (!res.ok || data.error) {
           setClientSummary(null)
@@ -512,7 +517,26 @@ export default function SalonLandingClient({
 
   useEffect(() => {
     setClientMeError('')
+    zakaziAutoOpenedRef.current = false
   }, [slug])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || zakaziAutoOpenedRef.current || !klijentUlogovan || clientSummary === null) return
+    const params = new URLSearchParams(window.location.search)
+    const shouldOpen =
+      params.get('zakazi') === '1' ||
+      window.location.hash === '#zakazi' ||
+      window.location.hash === '#salon-zakazivanje-forma'
+    if (!shouldOpen) return
+
+    zakaziAutoOpenedRef.current = true
+    window.history.replaceState(null, '', window.location.pathname)
+    if (!clientSummary.booking_blocked) {
+      window.requestAnimationFrame(() => {
+        otvoriZakazivanjePicker()
+      })
+    }
+  }, [klijentUlogovan, clientSummary, otvoriZakazivanjePicker])
 
   useEffect(() => {
     bookingNotifRef.current = bookingNotif
@@ -892,7 +916,10 @@ export default function SalonLandingClient({
   }
 
   const handleClientLogout = async () => {
-    await supabase.auth.signOut()
+    await Promise.allSettled([
+      supabase.auth.signOut(),
+      fetch('/api/auth/signout', { method: 'POST' }),
+    ])
     setKlijentUlogovan(false)
     setClientSummary(null)
     setProfilUredi(false)
@@ -921,10 +948,13 @@ export default function SalonLandingClient({
       const { data: sessionData } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (!token) throw new Error('Nema sesije.')
-      const params = new URLSearchParams({ auth_token: token, salon_id: salon.id })
+      const params = new URLSearchParams({ salon_id: salon.id })
       const res = await fetch(`/api/clients/me?${params.toString()}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           ime: profilEdit.ime.trim(),
           telefon: profilEdit.telefon.trim(),
@@ -949,10 +979,13 @@ export default function SalonLandingClient({
       const { data: sessionData } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (!token) return
-      const params = new URLSearchParams({ auth_token: token, salon_id: salon.id })
+      const params = new URLSearchParams({ salon_id: salon.id })
       const res = await fetch(`/api/clients/me?${params.toString()}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ mark_notification_read: notificationId }),
       })
       if (res.ok) await ucitajClientSummary()
@@ -983,10 +1016,13 @@ export default function SalonLandingClient({
       const { data: sessionData } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (!token) throw new Error('Nema sesije.')
-      const params = new URLSearchParams({ auth_token: token, salon_id: salon.id })
+      const params = new URLSearchParams({ salon_id: salon.id })
       const res = await fetch(`/api/clients/appointments/${terminEdit.id}?${params.toString()}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           datum_vrijeme:
             naivniBelgradDatumVremeUUtcIso(`${terminEdit.datum}T${terminEdit.vrijeme}:00`) ??
@@ -1018,9 +1054,10 @@ export default function SalonLandingClient({
       const { data: sessionData } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
       if (!token) throw new Error('Nema sesije.')
-      const params = new URLSearchParams({ auth_token: token, salon_id: salon.id })
+      const params = new URLSearchParams({ salon_id: salon.id })
       const res = await fetch(`/api/clients/appointments/${terminId}?${params.toString()}`, {
         method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
       })
       const data = (await res.json()) as { error?: string; message?: string }
       if (!res.ok) throw new Error(data.error || 'Otkazivanje nije uspelo.')
@@ -1905,6 +1942,14 @@ export default function SalonLandingClient({
                         <p style={{ fontSize: 12, color: 'rgba(245,240,232,.65)', lineHeight: 1.5 }}>
                           Za zakazivanje termina potrebno je da se prijavite ili registrujete kao kupac.
                         </p>
+                        <GoogleAuthButton
+                          intent="customer"
+                          nextPath={`/salon/${slug}`}
+                          variant="compact"
+                          label="Nastavi sa Google-om"
+                          onBeforeRedirect={() => setKupacMenuOpen(false)}
+                          onError={(msg) => setInAppToast({ title: 'Google prijava', body: msg })}
+                        />
                         <Link
                           href={`/kupac/registracija?next=${kupacReturnEnc}`}
                           onClick={() => setKupacMenuOpen(false)}

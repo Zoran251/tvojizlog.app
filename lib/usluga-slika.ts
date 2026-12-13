@@ -1,16 +1,24 @@
-/** Maksimalna veličina fajla pre obrade (usluge — više od loga da ostane prostor za kvalitetnije fotografije). */
+/** Maksimalna veličina fajla pre obrade. */
 export const MAX_USLUGA_SLIKA_ULAZ_BYTES = 4 * 1024 * 1024
 
-/** Maksimalna dužina data URL stringa za kolonu `text` (rezerva za Postgres/REST). */
+/** Maksimalna dužina data URL stringa za kolonu `text`. */
 const MAX_DATA_URL_CHARS = 1_200_000
 
-/** Poznati sufiksi + prazan MIME (često iOS/Android galerija) — ne oslanjamo se samo na `file.type`. */
+const BLOCKED_SVG_MIME_RE = /svg/i
+const BLOCKED_SVG_EXT_RE = /\.svgz?$/i
+
+/** Poznati rasterski sufiksi + prazan MIME (iOS/Android galerija). SVG je eksplicitno zabranjen radi zaštite od XSS-a. */
 function jeVerovatnoSlikaFajl(file: File): boolean {
   const t = (file.type || '').trim().toLowerCase()
-  if (t.startsWith('image/')) return true
   const ime = file.name?.toLowerCase() || ''
+
+  if (BLOCKED_SVG_MIME_RE.test(t) || BLOCKED_SVG_EXT_RE.test(ime)) {
+    return false
+  }
+
+  if (t.startsWith('image/')) return true
   if (
-    /\.(jpe?g|jfif|pjpeg|pjp|png|apng|gif|webp|bmp|dib|tiff?|svg|svgz|heic|heif|avif|ico|raw|cr2|nef|arw|dng)$/i.test(
+    /\.(jpe?g|jfif|pjpeg|pjp|png|apng|gif|webp|bmp|dib|tiff?|heic|heif|avif|ico|raw|cr2|nef|arw|dng)$/i.test(
       ime,
     )
   ) {
@@ -36,18 +44,29 @@ function bitmapToPngDataUrl(bitmap: ImageBitmap, maxEdge: number): string {
 }
 
 /**
- * Učitava sliku iz pregledača, smanji je i vrati PNG data URL (isto kao logo / foto zaposlenog u `saloni.logo_url` i `zaposleni.foto_url`).
+ * Učitava rastersku sliku iz pregledača, smanji je i vrati PNG data URL.
+ * SVG fajlovi su blokirani kako bi se spriječilo ubacivanje izvršnog XML/HTML sadržaja.
  */
 export async function fileToUslugaSlikaDataUrl(
   file: File,
-  opts?: { maxEdge?: number },
+  opts?: { maxEdge?: number; maxBytes?: number; maxDataUrlChars?: number },
 ): Promise<string> {
-  if (file.size > MAX_USLUGA_SLIKA_ULAZ_BYTES) {
-    throw new Error('Slika je prevelika. Maksimalno 4 MB pre otpremanja.')
+  const maxBytes = opts?.maxBytes ?? MAX_USLUGA_SLIKA_ULAZ_BYTES
+  const maxDataUrlChars = opts?.maxDataUrlChars ?? MAX_DATA_URL_CHARS
+
+  const t = (file.type || '').trim().toLowerCase()
+  const ime = file.name?.toLowerCase() || ''
+  if (BLOCKED_SVG_MIME_RE.test(t) || BLOCKED_SVG_EXT_RE.test(ime)) {
+    throw new Error('SVG fajlovi nisu podržani iz bezbjednosnih razloga. Koristite JPG, PNG ili WebP.')
+  }
+
+  if (file.size > maxBytes) {
+    const mb = Math.max(1, Math.round(maxBytes / (1024 * 1024)))
+    throw new Error(`Slika je prevelika. Maksimalno ${mb} MB pre otpremanja.`)
   }
   if (!jeVerovatnoSlikaFajl(file)) {
     throw new Error(
-      'Fajl ne izgleda kao slika. Probaj JPG, PNG, WebP, GIF, HEIC/HEIF ili drugi uobičajeni format; na telefonu izaberi „fotografija“ iz galerije.',
+      'Fajl ne izgleda kao podržana slika. Probaj JPG, PNG, WebP, GIF ili HEIC/HEIF.',
     )
   }
 
@@ -57,11 +76,11 @@ export async function fileToUslugaSlikaDataUrl(
     try {
       let maxEdge = opts?.maxEdge ?? 720
       let out = bitmapToPngDataUrl(bitmap, maxEdge)
-      while (out.length > MAX_DATA_URL_CHARS && maxEdge > 160) {
+      while (out.length > maxDataUrlChars && maxEdge > 160) {
         maxEdge = Math.max(160, Math.round(maxEdge * 0.72))
         out = bitmapToPngDataUrl(bitmap, maxEdge)
       }
-      if (out.length > MAX_DATA_URL_CHARS) {
+      if (out.length > maxDataUrlChars) {
         throw new Error('Slika je i posle smanjenja prevelika. Probaj jednostavniju sliku ili manju rezoluciju.')
       }
       return out
@@ -69,8 +88,11 @@ export async function fileToUslugaSlikaDataUrl(
       bitmap.close()
       bitmap = null
     }
-  } catch {
-    // Dekodiranje u canvas ne uspeva (npr. neki HEIC u Chrome-u, TIFF, prazan MIME) — isto kao logo: raw data URL.
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('prevelika')) {
+      throw err
+    }
+    // Dekodiranje u canvas ne uspeva (npr. neki HEIC u Chrome-u, TIFF, prazan MIME) — provjereni raster fallback.
   } finally {
     if (bitmap) {
       try {
@@ -89,15 +111,20 @@ export async function fileToUslugaSlikaDataUrl(
         reject(new Error('Čitanje slike nije uspelo. Probaj drugi format ili drugi pregledač.'))
         return
       }
+      const lower = r.slice(0, 80).toLowerCase()
+      if (lower.includes('image/svg') || lower.includes('svg+xml')) {
+        reject(new Error('SVG fajlovi nisu podržani iz bezbjednosnih razloga.'))
+        return
+      }
       if (!r.startsWith('data:image/') && !r.startsWith('data:application/octet-stream')) {
         reject(
           new Error(
-            'Pregledač nije prepoznao sliku. Sačuvaj kao JPG ili PNG pa ponovo izaberi fajl, ili probaj u Chrome/Safari.',
+            'Pregledač nije prepoznao sliku. Sačuvaj kao JPG ili PNG pa ponovo izaberi fajl.',
           ),
         )
         return
       }
-      if (r.length > MAX_DATA_URL_CHARS) {
+      if (r.length > maxDataUrlChars) {
         reject(new Error('Slika je prevelika za snimanje. Smanjite je ili izvezite kao manji JPG/PNG.'))
         return
       }

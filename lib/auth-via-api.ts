@@ -21,6 +21,7 @@ export type AuthPasswordResult = {
   error: string | null
   userId: string | null
   serverReturnedSession: boolean
+  signup_proof?: string | null
   blacklist_status?: BlacklistStatus | null
   appeal_token?: string | null
   latest_appeal?: AppealSummary | null
@@ -59,6 +60,7 @@ export async function authPasswordViaApi(
 
   const json = (await res.json()) as {
     error?: string
+    signup_proof?: string | null
     blacklist_status?: BlacklistStatus | null
     appeal_token?: string | null
     latest_appeal?: AppealSummary | null
@@ -88,9 +90,14 @@ export async function authPasswordViaApi(
       refresh_token: json.session.refresh_token,
     })
     if (error) {
-      return { error: error.message, userId: json.user?.id ?? null, serverReturnedSession: true }
+      return { error: error.message, userId: json.user?.id ?? null, serverReturnedSession: true, signup_proof: json.signup_proof ?? null }
     }
   }
 
-  return { error: null, userId: json.user?.id ?? null, serverReturnedSession }
+  return {
+    error: null,
+    userId: json.user?.id ?? null,
+    serverReturnedSession,
+    signup_proof: json.signup_proof ?? null,
+  }
 }

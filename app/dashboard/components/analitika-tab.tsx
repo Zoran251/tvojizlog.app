@@ -88,6 +88,7 @@ export default function AnalitikaTab({
   obrisiRashod,
 }: AnalitikaTabProps) {
   const { gold, goldFaint, goldBorder, muted, text, inputStyle, labelStyle, cardStyle, btnGold, btnOutline } = styles
+  const [manualReferralUrl, setManualReferralUrl] = React.useState('')
 
   const now = new Date()
   const periodStart = (() => {
@@ -301,10 +302,11 @@ export default function AnalitikaTab({
               const url = `${getPublicSiteBase()}/registracija?ref=${encodeURIComponent(salon.referal_kod)}`
               try {
                 await navigator.clipboard.writeText(url)
+                setManualReferralUrl('')
                 setReferalKopiran(true)
                 window.setTimeout(() => setReferalKopiran(false), 2200)
               } catch {
-                window.prompt('Kopiraj link:', url)
+                setManualReferralUrl(url)
               }
             }}
           >
@@ -312,6 +314,18 @@ export default function AnalitikaTab({
           </button>
           {referalKopiran ? <span style={{ fontSize: '12px', color: '#4caf81' }}>Kopirano u clipboard</span> : null}
         </div>
+        {manualReferralUrl ? (
+          <div style={{ marginBottom: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <span style={{ fontSize: '11px', color: muted }}>Kopirajte link ručno:</span>
+            <input
+              type="text"
+              readOnly
+              value={manualReferralUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              style={{ ...inputStyle, fontSize: '12px', padding: '8px 10px' }}
+            />
+          </div>
+        ) : null}
         <div style={{ fontSize: '13px', color: text, marginBottom: '8px' }}>
           Preporučena salona: <strong>{preporuceneSalone.length}</strong> / {PREPORUKE_ZA_POPUST} · Trenutna godišnja cena:{' '}
           <strong style={{ color: gold }}>{godisnjaCijenaZaBrojPreporuka(preporuceneSalone.length)} €</strong>

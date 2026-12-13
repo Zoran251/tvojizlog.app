@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { z } from 'zod'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
-import { rateLimitByIp } from '@/lib/rate-limit'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { sendSalonAdminEmail } from '@/lib/email/salon-admin-notify'
+import { getBearerToken } from '@/lib/salon-auth'
 import {
   fetchLatestAppeal,
   formatBlacklistLevelLabel,
@@ -13,12 +15,14 @@ import {
   verifyAppealToken,
 } from '@/lib/blacklist'
 
-function getBearerToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (!authHeader?.toLowerCase().startsWith('bearer ')) return null
-  const token = authHeader.slice(7).trim()
-  return token || null
-}
+const appealBodySchema = z.object({
+  razlog_zalbe: z
+    .string()
+    .trim()
+    .min(10, 'Molimo opišite razlog žalbe u najmanje 10 karaktera.')
+    .max(2000, 'Tekst žalbe može imati najviše 2000 karaktera.'),
+  appeal_token: z.string().trim().max(2048).optional(),
+})
 
 function isMissingAppealTable(msg: string): boolean {
   return /crna_lista_zalbe|relation .* does not exist|schema cache/i.test(msg)
@@ -26,10 +30,18 @@ function isMissingAppealTable(msg: string): boolean {
 
 export async function GET(request: Request) {
   try {
+    const rl = await rateLimitByIpDistributed(request, 'blacklist-appeal-get', {
+      maxRequests: 30,
+      windowMs: 60_000,
+    })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva. Pokušajte ponovo za minut.' }, { status: 429 })
+    }
+
     const { url, anonKey, ok } = getPublicSupabaseEnv()
     if (!ok) return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
     if (!hasServiceRoleKey()) {
-      return NextResponse.json({ error: 'SUPABASE_SERVICE_ROLE_SECRET nije postavljen.' }, { status: 503 })
+      return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 503 })
     }
 
     const token = getBearerToken(request)
@@ -58,41 +70,34 @@ export async function GET(request: Request) {
       latest_appeal: latestAppeal,
     })
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'Greška servera.' }, { status: 500 })
+    console.error('[blacklist-appeal] GET error:', e instanceof Error ? e.message : e)
+    return NextResponse.json({ error: 'Greška servera.' }, { status: 500 })
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const rl = rateLimitByIp(request, 'blacklist-appeal', { maxRequests: 10, windowMs: 60_000 })
+    const rl = await rateLimitByIpDistributed(request, 'blacklist-appeal', { maxRequests: 10, windowMs: 60_000 })
     if (!rl.ok) {
       return NextResponse.json({ error: 'Previše zahtjeva. Pokušajte ponovo za minut.' }, { status: 429 })
     }
 
     if (!hasServiceRoleKey()) {
-      return NextResponse.json({ error: 'SUPABASE_SERVICE_ROLE_SECRET nije postavljen na serveru.' }, { status: 503 })
+      return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 503 })
     }
     const srv = getServerSupabaseClient()
     if (!srv) return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
 
-    const body = (await request.json()) as {
-      razlog_zalbe?: string
-      appeal_token?: string
+    const rawBody = await request.json().catch(() => null)
+    const parsed = appealBodySchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Neispravni podaci žalbe.' },
+        { status: 400 },
+      )
     }
 
-    const razlogZalbe = typeof body.razlog_zalbe === 'string' ? body.razlog_zalbe.trim() : ''
-    if (razlogZalbe.length < 10) {
-      return NextResponse.json(
-        { error: 'Molimo opišite razlog žalbe u najmanje 10 karaktera.' },
-        { status: 400 },
-      )
-    }
-    if (razlogZalbe.length > 2000) {
-      return NextResponse.json(
-        { error: 'Tekst žalbe može imati najviše 2000 karaktera.' },
-        { status: 400 },
-      )
-    }
+    const { razlog_zalbe: razlogZalbe, appeal_token: rawAppealToken } = parsed.data
 
     let authUserId: string | null = null
     let userEmail: string | null = null
@@ -109,8 +114,8 @@ export async function POST(request: Request) {
       }
       authUserId = userData.user.id
       userEmail = userData.user.email || null
-    } else if (body.appeal_token) {
-      const verified = verifyAppealToken(body.appeal_token)
+    } else if (rawAppealToken) {
+      const verified = verifyAppealToken(rawAppealToken)
       if (!verified) {
         return NextResponse.json(
           { error: 'Token za žalbu je istekao ili nije važeći. Pokušajte prijavu ponovo.' },
@@ -147,7 +152,6 @@ export async function POST(request: Request) {
       )
     }
 
-    // Provjeri postoji li već žalba na čekanju
     let pendingQuery = srv
       .from('crna_lista_zalbe')
       .select('id, status')
@@ -164,13 +168,11 @@ export async function POST(request: Request) {
 
     const { data: existingPending, error: pendingErr } = await pendingQuery
     if (pendingErr) {
+      console.error('[blacklist-appeal] pending check error:', pendingErr.message)
       if (isMissingAppealTable(pendingErr.message)) {
-        return NextResponse.json(
-          { error: 'Baza nije ažurirana: pokreni migraciju db/migrations/2026-08-26_gdpr_blacklist_levels_appeals.sql.' },
-          { status: 503 },
-        )
+        return NextResponse.json({ error: 'Funkcija žalbi trenutno nije aktivirana u bazi.' }, { status: 503 })
       }
-      return NextResponse.json({ error: pendingErr.message }, { status: 500 })
+      return NextResponse.json({ error: 'Provjera postojećih žalbi nije uspjela.' }, { status: 500 })
     }
 
     if (existingPending && existingPending.length > 0) {
@@ -199,16 +201,13 @@ export async function POST(request: Request) {
       .single()
 
     if (insErr) {
+      console.error('[blacklist-appeal] insert error:', insErr.message)
       if (isMissingAppealTable(insErr.message)) {
-        return NextResponse.json(
-          { error: 'Baza nije ažurirana: pokreni migraciju db/migrations/2026-08-26_gdpr_blacklist_levels_appeals.sql.' },
-          { status: 503 },
-        )
+        return NextResponse.json({ error: 'Funkcija žalbi trenutno nije aktivirana u bazi.' }, { status: 503 })
       }
-      return NextResponse.json({ error: insErr.message }, { status: 500 })
+      return NextResponse.json({ error: 'Slanje žalbe nije uspjelo.' }, { status: 500 })
     }
 
-    // Pošalji email obavještenje adminu (best-effort)
     try {
       const emailBody = [
         'Nova žalba kupca na blokadu (crna lista):',
@@ -241,6 +240,7 @@ export async function POST(request: Request) {
       message: 'Žalba je uspješno poslata administratoru na provjeru.',
     })
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'Greška servera.' }, { status: 500 })
+    console.error('[blacklist-appeal] POST error:', e instanceof Error ? e.message : e)
+    return NextResponse.json({ error: 'Greška servera.' }, { status: 500 })
   }
 }

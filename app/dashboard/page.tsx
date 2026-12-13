@@ -7,8 +7,8 @@ import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
 import { getAppRole } from '@/lib/user-role'
-import { isPlatformAdminEmail } from '@/lib/platform-admin'
 import { DEFAULT_BRAND_COLORS } from '@/lib/hex-color'
+import { validatePasswordComplexity } from '@/lib/validation'
 import { getPublicSiteBase } from '@/lib/public-site-url'
 import {
   datumKljucBelgrad,
@@ -253,6 +253,9 @@ export default function Dashboard() {
   const [zaposleniSaving, setZaposleniSaving] = useState(false)
   const [zaposleniGreska, setZaposleniGreska] = useState('')
   const [nalogEmail, setNalogEmail] = useState('')
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
+  const [nalogUploadGreska, setNalogUploadGreska] = useState('')
+  const [galerijaGreska, setGalerijaGreska] = useState('')
   const [showPasswordModal, setShowPasswordModal] = useState(false)
   const [passwordData, setPasswordData] = useState({ current: '', new: '', confirm: '' })
   const [passwordGreska, setPasswordGreska] = useState('')
@@ -276,6 +279,7 @@ export default function Dashboard() {
   const [rucniTerminGreska, setRucniTerminGreska] = useState('')
   const [rucniTerminUspjeh, setRucniTerminUspjeh] = useState('')
   const [rucniSlotsReloadNonce, setRucniSlotsReloadNonce] = useState(0)
+  const [nowTime, setNowTime] = useState(() => Date.now())
 
   const gold = '#d4af37'
   const goldFaint = 'rgba(212,175,55,.12)'
@@ -283,7 +287,6 @@ export default function Dashboard() {
   const muted = 'rgba(245,240,232,.45)'
   const text = '#f5f0e8'
   const todayKey = getLocalDateKey(new Date())
-  const nowTime = Date.now()
   const danasnjiTermini = termini.filter((t) => getLocalDateKey(t.datum_vrijeme) === todayKey)
   const terminiZaIzabraniDatum = termini.filter((t) => getLocalDateKey(t.datum_vrijeme) === izabraniDatum)
   const buduciTermini = termini.filter(
@@ -330,6 +333,11 @@ export default function Dashboard() {
     [notifStarijeOtvoreno, salonNotifications, najnovijeSalonNotifikacije],
   )
   const zvonacBroj = Math.max(neprocitaniTermini, salonNotifications.length)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTime(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
 
   useEffect(() => {
     setAnalitikaZaposleniDetaljKljuc(null)
@@ -423,85 +431,6 @@ export default function Dashboard() {
     rucniSlotsReloadNonce,
   ])
 
-  // getSession() pri prvom renderu često vrati null dok Supabase ne učita sesiju iz localStorage.
-  // onAuthStateChange + kratki retry sprječavaju lažni redirect na /login nakon uspješne prijave.
-  useEffect(() => {
-    let cancelled = false
-    let loaded = false
-
-    const loadDashboard = async (sessionUser: {
-      id: string
-      email?: string | null
-      user_metadata?: Record<string, unknown>
-    }) => {
-      if (cancelled || loaded) return
-      loaded = true
-      setAutentifikovan(true)
-      await ucitajPodatke(sessionUser)
-
-      ;(async () => {
-        try {
-          const { registerServiceWorker, subscribeToPush, sendSubscriptionToServer } = await import('@/lib/web-push/client')
-          const reg = await registerServiceWorker()
-          if (reg) {
-            const existing = await reg.pushManager.getSubscription()
-            if (!existing) return // ne traži dozvolu – čekamo da korisnik sam klikne
-            const sub = await subscribeToPush(reg)
-            if (sub) {
-              const { data: { session } } = await supabase.auth.getSession()
-              if (session?.access_token) {
-                await sendSubscriptionToServer(sub, session.access_token, sessionUser.id)
-              }
-            }
-          }
-        } catch (e) {
-          console.error('[push] Greška pri registraciji:', e)
-        }
-      })()
-    }
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (cancelled) return
-      if (event === 'SIGNED_OUT') {
-        loaded = false
-        setAutentifikovan(false)
-        router.push('/login')
-        return
-      }
-      if (
-        session?.user &&
-        (event === 'INITIAL_SESSION' ||
-          event === 'SIGNED_IN' ||
-          event === 'TOKEN_REFRESHED')
-      ) {
-        void loadDashboard(session.user)
-      }
-    })
-
-    ;(async () => {
-      try {
-        const session = await waitForClientSession()
-        if (cancelled || loaded) return
-        if (session?.user) {
-          await loadDashboard(session.user)
-        } else {
-          router.push('/login')
-        }
-      } catch (err) {
-        console.error('Greška pri proveri autentifikacije:', err)
-        if (!cancelled) router.push('/login')
-      }
-    })()
-
-    return () => {
-      cancelled = true
-      subscription.unsubscribe()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- jednokratan auth bootstrap; ucitajPodatke je definisan ispod i ne sme u dependency
-  }, [router])
-
   const ucitajPodatke = async (sessionUser: {
     id: string
     email?: string | null
@@ -515,11 +444,12 @@ export default function Dashboard() {
       setUcitavanje(true)
 
       // Učitaj salon podatke
-      let { data: salonData, error: salonError } = await supabase
+      const { data: initialSalonData, error: salonError } = await supabase
         .from('saloni')
         .select('*')
         .eq('id', userId)
         .single()
+      let salonData = initialSalonData
 
       if (salonError || !salonData) {
         let userMetaTarget: { user_metadata?: Record<string, unknown> } = sessionUser
@@ -539,9 +469,23 @@ export default function Dashboard() {
           if (salonByEmail) {
             salonData = salonByEmail
           } else {
-            if (isPlatformAdminEmail(userEmail)) {
-              router.replace('/admin')
-              return
+            try {
+              const { data: sessionRes } = await supabase.auth.getSession()
+              const bearer = sessionRes.session?.access_token
+              if (bearer) {
+                const meRes = await fetch('/api/admin/me', {
+                  headers: { Authorization: `Bearer ${bearer}` },
+                })
+                if (meRes.ok) {
+                  const meJson = (await meRes.json()) as { is_admin?: boolean }
+                  if (meJson.is_admin) {
+                    router.replace('/admin')
+                    return
+                  }
+                }
+              }
+            } catch {
+              // Ignoriši ako provjera nije uspjela
             }
             const role = getAppRole(userMetaTarget)
             if (role === 'customer') {
@@ -556,6 +500,22 @@ export default function Dashboard() {
           return
         }
       }
+
+      void supabase.auth.getSession().then(async ({ data: sessionRes }) => {
+        const bearer = sessionRes.session?.access_token
+        if (!bearer) return
+        try {
+          const meRes = await fetch('/api/admin/me', {
+            headers: { Authorization: `Bearer ${bearer}` },
+          })
+          if (meRes.ok) {
+            const meJson = (await meRes.json()) as { is_admin?: boolean }
+            setIsPlatformAdmin(Boolean(meJson.is_admin))
+          }
+        } catch {
+          // noop
+        }
+      })
 
       const salonId = salonData.id
       let workingSlug = buildSalonSlug(salonData.slug || '')
@@ -619,10 +579,8 @@ export default function Dashboard() {
           .order('created_at', { ascending: false }),
         supabase.from('rashodi').select('*').eq('salon_id', salonId).order('datum', { ascending: false }),
         supabase.from('saloni').select('naziv, created_at').eq('preporucio_salon_id', salonId).order('created_at', { ascending: true }),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tabela nije u generisanim Database tipovima
-        (supabase.from('salon_slike') as any).select('id, url, opis, redoslijed').eq('salon_id', salonId).order('redoslijed', { ascending: true }).order('created_at', { ascending: true }),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- tabela nije u generisanim Database tipovima
-        (supabase.from('recenzije') as any).select('id, client_id, ocjena, komentar, odgovor, odgovor_created_at, created_at, salon_clients ( ime )').eq('salon_id', salonId).order('created_at', { ascending: false }),
+        supabase.from('salon_slike').select('id, url, opis, redoslijed').eq('salon_id', salonId).order('redoslijed', { ascending: true }).order('created_at', { ascending: true }),
+        supabase.from('recenzije').select('id, client_id, ocjena, komentar, odgovor, odgovor_created_at, created_at, salon_clients ( ime )').eq('salon_id', salonId).order('created_at', { ascending: false }),
       ])
 
       void secondaryPromise
@@ -651,10 +609,17 @@ export default function Dashboard() {
             }
           }
           if (slikeRes.status === 'fulfilled') {
-            setSalonSlike((slikeRes.value.data || []) as SalonSlikaRow[])
+            setSalonSlike(
+              (slikeRes.value.data || []).map((r) => ({
+                id: r.id,
+                url: r.url,
+                opis: r.opis || '',
+                redoslijed: r.redoslijed ?? 0,
+              })),
+            )
           }
           if (recRes.status === 'fulfilled') {
-            setRecenzije((recRes.value.data || []) as RecenzijaRow[])
+            setRecenzije((recRes.value.data || []) as unknown as RecenzijaRow[])
           }
         })
         .finally(() => {
@@ -741,6 +706,85 @@ export default function Dashboard() {
       setUcitavanje(false)
     }
   }
+
+  // getSession() pri prvom renderu često vrati null dok Supabase ne učita sesiju iz localStorage.
+  // onAuthStateChange + kratki retry sprječavaju lažni redirect na /login nakon uspješne prijave.
+  useEffect(() => {
+    let cancelled = false
+    let loaded = false
+
+    const loadDashboard = async (sessionUser: {
+      id: string
+      email?: string | null
+      user_metadata?: Record<string, unknown>
+    }) => {
+      if (cancelled || loaded) return
+      loaded = true
+      setAutentifikovan(true)
+      await ucitajPodatke(sessionUser)
+
+      ;(async () => {
+        try {
+          const { registerServiceWorker, subscribeToPush, sendSubscriptionToServer } = await import('@/lib/web-push/client')
+          const reg = await registerServiceWorker()
+          if (reg) {
+            const existing = await reg.pushManager.getSubscription()
+            if (!existing) return // ne traži dozvolu – čekamo da korisnik sam klikne
+            const sub = await subscribeToPush(reg)
+            if (sub) {
+              const { data: { session } } = await supabase.auth.getSession()
+              if (session?.access_token) {
+                await sendSubscriptionToServer(sub, session.access_token, sessionUser.id)
+              }
+            }
+          }
+        } catch (e) {
+          console.error('[push] Greška pri registraciji:', e)
+        }
+      })()
+    }
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (cancelled) return
+      if (event === 'SIGNED_OUT') {
+        loaded = false
+        setAutentifikovan(false)
+        router.push('/login')
+        return
+      }
+      if (
+        session?.user &&
+        (event === 'INITIAL_SESSION' ||
+          event === 'SIGNED_IN' ||
+          event === 'TOKEN_REFRESHED')
+      ) {
+        void loadDashboard(session.user)
+      }
+    })
+
+    ;(async () => {
+      try {
+        const session = await waitForClientSession()
+        if (cancelled || loaded) return
+        if (session?.user) {
+          await loadDashboard(session.user)
+        } else {
+          router.push('/login')
+        }
+      } catch (err) {
+        console.error('Greška pri proveri autentifikacije:', err)
+        if (!cancelled) router.push('/login')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+      subscription.unsubscribe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- jednokratan auth bootstrap
+  }, [router])
 
   const oznaciSalonNotifikacijuProcitanom = async (notifId: string) => {
     const sid = salon?.id
@@ -877,7 +921,7 @@ export default function Dashboard() {
 
       const { error } = await supabase
         .from('saloni')
-        .update(updateData as any)
+        .update(updateData)
         .eq('id', user.id)
 
       if (!error) {
@@ -946,13 +990,15 @@ export default function Dashboard() {
         slika_url: novaUsluga.slika_url?.trim() || null,
       }
 
-      let { data, error } = await (supabase.from('usluge') as any)
+      let { data, error } = await supabase
+        .from('usluge')
         .insert({ ...basePayload, valuta: novaUsluga.valuta })
         .select()
         .single()
 
       if (error && /valuta|column .* does not exist|schema cache/i.test(error.message)) {
-        const retry = await (supabase.from('usluge') as any)
+        const retry = await supabase
+          .from('usluge')
           .insert(basePayload)
           .select()
           .single()
@@ -1521,60 +1567,73 @@ export default function Dashboard() {
     }
   }
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) { alert('Fajl je prevelik! Maksimalno 2MB.'); return }
-      const reader = new FileReader()
-      reader.onload = ev => setProfil({ ...profil, logo: ev.target?.result as string })
-      reader.readAsDataURL(file)
+    e.target.value = ''
+    if (!file) return
+    setNalogUploadGreska('')
+    try {
+      const dataUrl = await fileToUslugaSlikaDataUrl(file, {
+        maxEdge: 600,
+        maxBytes: 2 * 1024 * 1024,
+      })
+      setProfil((prev) => ({ ...prev, logo: dataUrl }))
+    } catch (err) {
+      setNalogUploadGreska(err instanceof Error ? err.message : 'Učitavanje logotipa nije uspjelo.')
     }
   }
 
   const obrisiGalerijuSliku = async (id: string) => {
     if (!salon?.id) return
     try {
-      await (supabase.from('salon_slike') as any).delete().eq('id', id).eq('salon_id', salon.id)
+      await supabase.from('salon_slike').delete().eq('id', id).eq('salon_id', salon.id)
       setSalonSlike(prev => prev.filter(s => s.id !== id))
     } catch (err) {
       console.error('Delete error:', err)
     }
   }
 
-  const handleZaposleniFotoUpload = (
+  const handleZaposleniFotoUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     target: 'new' | 'edit' = 'new',
   ) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    if (file.size > 2 * 1024 * 1024) {
-      setZaposleniGreska('Fotografija je prevelika. Maksimalno 2MB.')
-      e.target.value = ''
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = ev => {
-      const result = String(ev.target?.result || '')
+    try {
+      const result = await fileToUslugaSlikaDataUrl(file, {
+        maxEdge: 600,
+        maxBytes: 2 * 1024 * 1024,
+      })
       if (target === 'edit') {
         setEditZaposleni((prev) => ({ ...prev, foto_url: result }))
       } else {
         setNoviZaposleni((prev) => ({ ...prev, foto_url: result }))
       }
       setZaposleniGreska('')
+    } catch (err) {
+      setZaposleniGreska(err instanceof Error ? err.message : 'Učitavanje fotografije nije uspjelo.')
     }
-    reader.readAsDataURL(file)
   }
 
   const handleOdjava = async () => {
-    await supabase.auth.signOut()
+    await Promise.allSettled([
+      supabase.auth.signOut(),
+      fetch('/api/auth/signout', { method: 'POST' }),
+    ])
     router.push('/')
   }
 
   const promijeniLozinku = async () => {
     setPasswordGreska('')
     setPasswordUspjeh('')
-    if (!passwordData.new || passwordData.new.length < 6) {
-      setPasswordGreska('Nova lozinka mora imati najmanje 6 znakova.')
+    if (!passwordData.current) {
+      setPasswordGreska('Unesite trenutnu lozinku.')
+      return
+    }
+    const pwErr = validatePasswordComplexity(passwordData.new)
+    if (pwErr) {
+      setPasswordGreska(pwErr)
       return
     }
     if (passwordData.new !== passwordData.confirm) {
@@ -1583,10 +1642,38 @@ export default function Dashboard() {
     }
     setPasswordLoading(true)
     try {
-      const { error } = await supabase.auth.updateUser({ password: passwordData.new })
-      if (error) {
-        setPasswordGreska(error.message)
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) {
+        setPasswordGreska('Sesija je istekla. Prijavite se ponovo.')
         return
+      }
+      const res = await fetch('/api/auth/password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: 'change_password',
+          current_password: passwordData.current,
+          new_password: passwordData.new,
+        }),
+      })
+      const json = (await res.json()) as {
+        ok?: boolean
+        error?: string
+        session?: { access_token?: string; refresh_token?: string } | null
+      }
+      if (!res.ok) {
+        setPasswordGreska(json.error || 'Promjena lozinke nije uspjela.')
+        return
+      }
+      if (json.session?.access_token && json.session?.refresh_token) {
+        await supabase.auth.setSession({
+          access_token: json.session.access_token,
+          refresh_token: json.session.refresh_token,
+        })
       }
       setPasswordUspjeh('Lozinka je uspješno promijenjena!')
       setPasswordData({ current: '', new: '', confirm: '' })
@@ -1922,9 +2009,11 @@ export default function Dashboard() {
               <div style={{ background: 'rgba(50,200,100,.1)', border: '0.5px solid rgba(50,200,100,.3)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#4caf81', marginBottom: '12px' }}>{passwordUspjeh}</div>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <input style={inputStyle} type="password" placeholder="Nova lozinka (min 6 znakova)" value={passwordData.new}
+              <input style={inputStyle} type="password" autoComplete="current-password" placeholder="Trenutna lozinka" value={passwordData.current}
+                onChange={e => setPasswordData({ ...passwordData, current: e.target.value })} />
+              <input style={inputStyle} type="password" autoComplete="new-password" placeholder="Nova lozinka (min. 8 znakova, slovo i broj)" value={passwordData.new}
                 onChange={e => setPasswordData({ ...passwordData, new: e.target.value })} />
-              <input style={inputStyle} type="password" placeholder="Potvrdi novu lozinku" value={passwordData.confirm}
+              <input style={inputStyle} type="password" autoComplete="new-password" placeholder="Potvrdi novu lozinku" value={passwordData.confirm}
                 onChange={e => setPasswordData({ ...passwordData, confirm: e.target.value })} />
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button style={{ ...btnGold, flex: 1 }} onClick={promijeniLozinku} disabled={passwordLoading}>
@@ -1939,6 +2028,11 @@ export default function Dashboard() {
 
       <div style={cardStyle}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '20px' }}>Logo salona</h3>
+        {nalogUploadGreska && (
+          <div style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.3)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#ff6b6b', marginBottom: '12px' }}>
+            {nalogUploadGreska}
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
           <div style={{ width: '100px', height: '100px', borderRadius: '16px', background: goldFaint, border: `0.5px dashed ${gold}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden', cursor: 'pointer' }}
             onClick={() => document.getElementById('logo-upload')?.click()}>
@@ -1953,14 +2047,14 @@ export default function Dashboard() {
           </div>
           <div>
             <p style={{ fontSize: '13px', color: muted, lineHeight: 1.7, marginBottom: '12px' }}>
-              Preporučena veličina: 400x400px<br />Format: JPG, PNG · Max: 2MB
+              Preporučena veličina: 400x400px<br />Format: JPG, PNG, WebP · Max: 2MB
             </p>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button style={btnGold} onClick={() => document.getElementById('logo-upload')?.click()}>Učitaj logo</button>
               {profil.logo && <button style={btnOutline} onClick={() => setProfil({ ...profil, logo: '' })}>Ukloni</button>}
             </div>
           </div>
-          <input id="logo-upload" type="file" accept="image/*" style={{ display: 'none' }} onChange={handleLogoUpload} />
+          <input id="logo-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif" style={{ display: 'none' }} onChange={(e) => void handleLogoUpload(e)} />
         </div>
       </div>
 
@@ -2093,29 +2187,35 @@ export default function Dashboard() {
       <div style={{ ...cardStyle, maxWidth: '520px' }}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '12px' }}>🏆 Istaknuti radovi</h3>
         <p style={{ fontSize: '12px', color: muted, lineHeight: 1.55, marginBottom: '14px' }}>
-          Slike će biti prikazane na tvojoj javnoj stranici. Maksimalna veličina: 5 MB.
+          Slike će biti prikazane na tvojoj javnoj stranici. Maksimalna veličina: 4 MB (JPG, PNG, WebP).
         </p>
+        {galerijaGreska && (
+          <div style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.3)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#ff6b6b', marginBottom: '12px' }}>
+            {galerijaGreska}
+          </div>
+        )}
         <input
           ref={galerijaSlikaInputRef}
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif"
           style={{ display: 'none' }}
-          onChange={(e) => {
+          onChange={async (e) => {
             const file = e.target.files?.[0]
+            e.target.value = ''
             if (!file) return
-            if (file.size > 5 * 1024 * 1024) {
-              alert('Slika je prevelika. Maksimalno 5 MB.')
-              if (galerijaSlikaInputRef.current) galerijaSlikaInputRef.current.value = ''
-              return
-            }
+            setGalerijaGreska('')
             setGalerijaUploading(true)
-            const reader = new FileReader()
-            reader.onload = (ev) => {
-              setNovaGalSlika(prev => ({ ...prev, url: String(ev.target?.result || '') }))
+            try {
+              const dataUrl = await fileToUslugaSlikaDataUrl(file, {
+                maxEdge: 1200,
+                maxBytes: 4 * 1024 * 1024,
+              })
+              setNovaGalSlika(prev => ({ ...prev, url: dataUrl }))
+            } catch (err) {
+              setGalerijaGreska(err instanceof Error ? err.message : 'Greška pri učitavanju slike.')
+            } finally {
               setGalerijaUploading(false)
             }
-            reader.onerror = () => { alert('Greška pri učitavanju slike.'); setGalerijaUploading(false) }
-            reader.readAsDataURL(file)
           }}
         />
         {/* Lista postojećih slika */}
@@ -2149,20 +2249,22 @@ export default function Dashboard() {
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button type="button" style={{ ...btnGold, padding: '8px 14px', fontSize: '12px' }} disabled={!novaGalSlika.url} onClick={async () => {
                     if (!salon?.id || !novaGalSlika.url) return
+                    setGalerijaGreska('')
                     try {
-                      const { error: insertErr } = await (supabase.from('salon_slike') as any).insert({
+                      const { error: insertErr } = await supabase.from('salon_slike').insert({
                         salon_id: salon.id, url: novaGalSlika.url, opis: novaGalSlika.opis.trim(), redoslijed: 0,
                       })
-                      if (insertErr) { alert('Greška: ' + insertErr.message); return }
-                      const { data: refreshed } = await (supabase.from('salon_slike') as any)
+                      if (insertErr) { setGalerijaGreska('Greška: ' + insertErr.message); return }
+                      const { data: refreshed } = await supabase
+                        .from('salon_slike')
                         .select('id, url, opis, redoslijed')
                         .eq('salon_id', salon.id)
                         .order('redoslijed', { ascending: true })
                         .order('created_at', { ascending: true })
-                      setSalonSlike(refreshed || [])
+                      setSalonSlike((refreshed || []).map((r) => ({ id: r.id, url: r.url, opis: r.opis || '', redoslijed: r.redoslijed ?? 0 })))
                       setShowNovaGalSlika(false)
                       setNovaGalSlika({ opis: '', url: '' })
-                    } catch { alert('Greška pri čuvanju.') }
+                    } catch { setGalerijaGreska('Greška pri čuvanju.') }
                   }}>
                     {galerijaUploading ? '…' : 'Sačuvaj'}
                   </button>
@@ -2175,7 +2277,7 @@ export default function Dashboard() {
           </div>
         ) : (
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button style={{ ...btnGold, padding: '9px 16px', fontSize: '12px' }} onClick={() => { setNovaGalSlika({ opis: '', url: '' }); setShowNovaGalSlika(true) }}>
+            <button style={{ ...btnGold, padding: '9px 16px', fontSize: '12px' }} onClick={() => { setNovaGalSlika({ opis: '', url: '' }); setGalerijaGreska(''); setShowNovaGalSlika(true) }}>
               ➕ Dodaj sliku
             </button>
           </div>
@@ -2195,7 +2297,7 @@ export default function Dashboard() {
         ref={uslugaSlikaNovaInputRef}
         id="usluga-slika-nova-input"
         type="file"
-        accept="image/*,.jpg,.jpeg,.jfif,.pjpeg,.png,.apng,.gif,.webp,.bmp,.tif,.tiff,.svg,.heic,.heif,.avif,.ico"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.jpg,.jpeg,.jfif,.pjpeg,.png,.apng,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.avif,.ico"
         style={{
           position: 'absolute',
           left: '-9999px',
@@ -2212,7 +2314,7 @@ export default function Dashboard() {
       <input
         ref={uslugaSlikaPostojecaInputRef}
         type="file"
-        accept="image/*,.jpg,.jpeg,.jfif,.pjpeg,.png,.apng,.gif,.webp,.bmp,.tif,.tiff,.svg,.heic,.heif,.avif,.ico"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif,.jpg,.jpeg,.jfif,.pjpeg,.png,.apng,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.avif,.ico"
         style={{
           position: 'absolute',
           left: '-9999px',
@@ -2307,7 +2409,7 @@ export default function Dashboard() {
                   <div className="dash-usluga-body">
                     <div className="dash-usluga-title">{u.naziv}</div>
                     <div className="dash-usluga-meta">
-                      {u.trajanje} min · {Number(u.cijena).toLocaleString()} {(u as any).valuta || 'RSD'}
+                      {u.trajanje} min · {Number(u.cijena).toLocaleString()} {u.valuta || 'RSD'}
                     </div>
                     {u.opis ? <div className="dash-usluga-opis">{u.opis}</div> : null}
                     {uslugaLager.filter((p) => p.usluga_id === u.id).length > 0 ? (
@@ -2650,9 +2752,9 @@ export default function Dashboard() {
                         <input
                           id={`zaposleni-edit-photo-${z.id}`}
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif"
                           style={{ display: 'none' }}
-                          onChange={e => handleZaposleniFotoUpload(e, 'edit')}
+                          onChange={e => void handleZaposleniFotoUpload(e, 'edit')}
                         />
                         <button style={btnOutline} onClick={() => document.getElementById(`zaposleni-edit-photo-${z.id}`)?.click()}>
                           Učitaj fotografiju
@@ -2726,7 +2828,7 @@ export default function Dashboard() {
               <label style={labelStyle}>FOTOGRAFIJA (OPCIONO)</label>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                 {renderEmployeeAvatar({ ime: noviZaposleni.ime || 'Zaposleni', foto_url: noviZaposleni.foto_url } as ZaposleniRow, 58)}
-                <input id="zaposleni-photo-upload" type="file" accept="image/*" style={{ display: 'none' }} onChange={e => handleZaposleniFotoUpload(e, 'new')} />
+                <input id="zaposleni-photo-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif" style={{ display: 'none' }} onChange={e => void handleZaposleniFotoUpload(e, 'new')} />
                 <button style={btnOutline} onClick={() => document.getElementById('zaposleni-photo-upload')?.click()}>Učitaj fotografiju</button>
                 {noviZaposleni.foto_url && (
                   <button style={btnOutline} onClick={() => setNoviZaposleni({ ...noviZaposleni, foto_url: '' })}>Ukloni</button>
@@ -3083,7 +3185,7 @@ export default function Dashboard() {
           SalonPro
         </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {isPlatformAdminEmail(nalogEmail) && (
+          {isPlatformAdmin && (
             <Link href="/admin" style={{ width: '36px', height: '36px', borderRadius: '50%', border: `0.5px solid ${goldBorder}`, background: '#111', color: muted, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontSize: '16px' }} title="Admin panel">
               ⚙
             </Link>

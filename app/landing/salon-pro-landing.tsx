@@ -846,7 +846,7 @@ export default function SalonProLanding() {
             ].map(r => (
               <div key={r.name} style={{ background: r.highlight ? 'linear-gradient(160deg,#1f1800,#0f0e00)' : CARD, border: `0.5px solid ${r.highlight ? GOLD : 'rgba(255,255,255,0.06)'}`, borderRadius: 20, padding: '28px 24px', width: 260, flexShrink: 0 }}>
                 <div style={{ fontSize: 14, color: GOLD, letterSpacing: '2px', marginBottom: 12 }}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</div>
-                <p style={{ fontSize: 13, color: 'rgba(245,240,232,.7)', lineHeight: 1.7, margin: '0 0 16px', fontFamily: 'sans-serif' }}>"{r.text}"</p>
+                <p style={{ fontSize: 13, color: 'rgba(245,240,232,.7)', lineHeight: 1.7, margin: '0 0 16px', fontFamily: 'sans-serif' }}>&ldquo;{r.text}&rdquo;</p>
                 <div style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', fontFamily: 'sans-serif' }}>{r.name} · {r.salon}</div>
               </div>
             ))}

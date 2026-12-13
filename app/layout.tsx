@@ -58,8 +58,8 @@ export default async function RootLayout({
   const headersList = await headers();
   const nonce = headersList.get("x-nonce") ?? "";
   const { url, anonKey } = getPublicSupabaseEnv();
-  const supabaseBootstrap = JSON.stringify({ url, anonKey });
-  const mapsKey = JSON.stringify(getGoogleMapsEmbedApiKey());
+  const supabaseBootstrap = JSON.stringify({ url, anonKey }).replace(/</g, "\\u003c");
+  const mapsKey = JSON.stringify(getGoogleMapsEmbedApiKey()).replace(/</g, "\\u003c");
   return (
     <html
       lang="sr"

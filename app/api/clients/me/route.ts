@@ -1,10 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { ensureSalonClientForCustomer } from '@/lib/ensure-customer-salon-client'
 import { SUPABASE_PUBLIC_ENV_MISSING } from '@/lib/supabase-service-role-hint'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
 import { fetchLatestAppeal, resolveActiveBlacklistStatus } from '@/lib/blacklist'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken } from '@/lib/salon-auth'
+import { isUuid, UUID_REGEX } from '@/lib/validation'
 
 function getAnonClient() {
   const { url: supabaseUrl, anonKey: supabaseAnonKey, ok } = getPublicSupabaseEnv()
@@ -25,15 +29,12 @@ function getUserClient(authToken: string) {
   })
 }
 
-function getAuthToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (authHeader?.toLowerCase().startsWith('bearer ')) {
-    const token = authHeader.slice(7).trim()
-    if (token) return token
-  }
-  const { searchParams } = new URL(request.url)
-  return searchParams.get('auth_token')
-}
+const patchMeSchema = z.object({
+  ime: z.string().trim().min(1, 'Ime ne može biti prazno.').max(120).optional(),
+  telefon: z.string().trim().min(5, 'Telefon je prekratak.').max(32).optional(),
+  email: z.string().trim().email('Neispravna email adresa.').max(200).nullable().optional().or(z.literal('')),
+  mark_notification_read: z.string().trim().regex(UUID_REGEX, 'Neispravan ID obavještenja.').optional(),
+})
 
 type AppointmentRow = {
   id: string
@@ -54,10 +55,15 @@ function firstEmbed<T>(value: T | T[] | null | undefined): T | null {
 }
 
 /**
- * Profil kupca + obaveštenja — JWT + RLS.
+ * Profil kupca + obaveštenja — JWT (Authorization: Bearer) + RLS.
  */
 export async function GET(request: Request) {
   try {
+    const rl = await rateLimitByIpDistributed(request, 'clients-me-get', { maxRequests: 60, windowMs: 60_000 })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+    }
+
     const { ok: envOk } = getPublicSupabaseEnv()
     if (!envOk) {
       return NextResponse.json({ error: SUPABASE_PUBLIC_ENV_MISSING }, { status: 500 })
@@ -69,10 +75,13 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url)
-    const authToken = getAuthToken(request)
-    const salonId = searchParams.get('salon_id')
-    if (!authToken || !salonId) {
-      return NextResponse.json({ error: 'Nedostaju auth token ili salon_id.' }, { status: 400 })
+    const authToken = getBearerToken(request)
+    const salonId = searchParams.get('salon_id')?.trim() || ''
+    if (!authToken) {
+      return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
+    }
+    if (!salonId || !isUuid(salonId)) {
+      return NextResponse.json({ error: 'Neispravan salon_id.' }, { status: 400 })
     }
 
     const { data: userData, error: userError } = await anonClient.auth.getUser(authToken)
@@ -99,6 +108,8 @@ export async function GET(request: Request) {
       .order('created_at', { ascending: false })
     if (!includeAllNotifications) {
       notifQuery = notifQuery.limit(30)
+    } else {
+      notifQuery = notifQuery.limit(100)
     }
 
     const [appointmentsInitial, loyaltyResult, notifResult, blacklistResult] = await Promise.all([
@@ -107,7 +118,8 @@ export async function GET(request: Request) {
         .select('id, datum_vrijeme, status, ime_klijenta, telefon_klijenta, usluga_id, zaposleni_id, napomena, usluge(naziv), zaposleni(ime, foto_url)')
         .eq('salon_id', salonId)
         .eq('client_id', clientData.id)
-        .order('datum_vrijeme', { ascending: false }),
+        .order('datum_vrijeme', { ascending: false })
+        .limit(100),
       userClient
         .from('loyalty_accounts')
         .select('visits_count, progress_percent, reward_ready')
@@ -130,22 +142,30 @@ export async function GET(request: Request) {
         .eq('salon_id', salonId)
         .eq('client_id', clientData.id)
         .order('datum_vrijeme', { ascending: false })
+        .limit(100)
       appointments = retry.data as AppointmentRow[] | null
       appointmentsError = retry.error
     }
 
-    if (appointmentsError) return NextResponse.json({ error: appointmentsError.message }, { status: 500 })
+    if (appointmentsError) {
+      console.error('[clients/me] appointments error:', appointmentsError.message)
+      return NextResponse.json({ error: 'Učitavanje termina nije uspjelo.' }, { status: 500 })
+    }
 
     const { data: loyaltyData, error: loyaltyError } = loyaltyResult
     const loyaltyMissing =
       loyaltyError &&
       /loyalty_accounts|schema cache|does not exist/i.test(loyaltyError.message)
     if (loyaltyError && !loyaltyMissing) {
-      return NextResponse.json({ error: loyaltyError.message }, { status: 500 })
+      console.error('[clients/me] loyalty error:', loyaltyError.message)
+      return NextResponse.json({ error: 'Učitavanje lojalnosti nije uspjelo.' }, { status: 500 })
     }
 
     const { data: notifRows, error: notifErr } = notifResult
-    if (notifErr) return NextResponse.json({ error: notifErr.message }, { status: 500 })
+    if (notifErr) {
+      console.error('[clients/me] notifications error:', notifErr.message)
+      return NextResponse.json({ error: 'Učitavanje obavještenja nije uspjelo.' }, { status: 500 })
+    }
 
     const allAppointments = (appointments || []).map((appointment) => ({
       ...appointment,
@@ -194,8 +214,8 @@ export async function GET(request: Request) {
       notifications: notifRows || [],
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Greška servera.'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[clients/me] GET error:', error instanceof Error ? error.message : error)
+    return NextResponse.json({ error: 'Greška servera.' }, { status: 500 })
   }
 }
 
@@ -204,6 +224,11 @@ export async function GET(request: Request) {
  */
 export async function PATCH(request: Request) {
   try {
+    const rl = await rateLimitByIpDistributed(request, 'clients-me-patch', { maxRequests: 30, windowMs: 60_000 })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+    }
+
     const { ok: envOk } = getPublicSupabaseEnv()
     if (!envOk) {
       return NextResponse.json({ error: SUPABASE_PUBLIC_ENV_MISSING }, { status: 500 })
@@ -214,11 +239,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: SUPABASE_PUBLIC_ENV_MISSING }, { status: 500 })
     }
 
-    const authToken = getAuthToken(request)
+    const authToken = getBearerToken(request)
     const url = new URL(request.url)
-    const salonId = url.searchParams.get('salon_id')
-    if (!authToken || !salonId) {
-      return NextResponse.json({ error: 'Nedostaju auth token ili salon_id.' }, { status: 400 })
+    const salonId = url.searchParams.get('salon_id')?.trim() || ''
+    if (!authToken) {
+      return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
+    }
+    if (!salonId || !isUuid(salonId)) {
+      return NextResponse.json({ error: 'Neispravan salon_id.' }, { status: 400 })
     }
 
     const { data: userData, error: userError } = await anonClient.auth.getUser(authToken)
@@ -237,55 +265,49 @@ export async function PATCH(request: Request) {
     }
     const clientData = ensured.client
 
-    const body = (await request.json()) as {
-      ime?: string
-      telefon?: string
-      email?: string | null
-      mark_notification_read?: string
+    const rawBody = await request.json().catch(() => null)
+    const parsed = patchMeSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Neispravni podaci.' },
+        { status: 400 },
+      )
     }
 
-    if (typeof body.mark_notification_read === 'string' && body.mark_notification_read.trim()) {
-      const nid = body.mark_notification_read.trim()
+    const body = parsed.data
+
+    if (body.mark_notification_read) {
       const { error: upErr } = await userClient
         .from('notifications')
         .update({ read_at: new Date().toISOString() })
-        .eq('id', nid)
+        .eq('id', body.mark_notification_read)
         .eq('client_id', clientData.id)
 
-      if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 })
+      if (upErr) {
+        console.error('[clients/me] mark read error:', upErr.message)
+        return NextResponse.json({ error: 'Ažuriranje obavještenja nije uspjelo.' }, { status: 500 })
+      }
       return NextResponse.json({ success: true })
     }
 
-    const ime = typeof body.ime === 'string' ? body.ime.trim() : undefined
-    const telefon = typeof body.telefon === 'string' ? body.telefon.trim() : undefined
-    const email =
-      body.email === null || body.email === undefined
-        ? undefined
-        : typeof body.email === 'string'
-          ? body.email.trim() || null
-          : undefined
+    const patch: Record<string, string | null> = {}
+    if (body.ime !== undefined) patch.ime = body.ime
+    if (body.telefon !== undefined) patch.telefon = body.telefon
+    if (body.email !== undefined) patch.email = body.email === '' ? null : body.email
 
-    if (ime === undefined && telefon === undefined && email === undefined) {
+    if (Object.keys(patch).length === 0) {
       return NextResponse.json({ error: 'Nema podataka za izmenu.' }, { status: 400 })
     }
 
-    const patch: Record<string, string | null> = {}
-    if (ime !== undefined) {
-      if (!ime) return NextResponse.json({ error: 'Ime ne može biti prazno.' }, { status: 400 })
-      patch.ime = ime
-    }
-    if (telefon !== undefined) {
-      if (!telefon) return NextResponse.json({ error: 'Telefon ne može biti prazan.' }, { status: 400 })
-      patch.telefon = telefon
-    }
-    if (email !== undefined) patch.email = email
-
     const { error: updErr } = await userClient.from('salon_clients').update(patch).eq('id', clientData.id)
 
-    if (updErr) return NextResponse.json({ error: updErr.message }, { status: 500 })
+    if (updErr) {
+      console.error('[clients/me] update profile error:', updErr.message)
+      return NextResponse.json({ error: 'Čuvanje podataka nije uspjelo.' }, { status: 500 })
+    }
     return NextResponse.json({ success: true })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Greška servera.'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[clients/me] PATCH error:', error instanceof Error ? error.message : error)
+    return NextResponse.json({ error: 'Greška servera.' }, { status: 500 })
   }
 }

@@ -2,14 +2,14 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { sendTransactionalEmail } from '@/lib/email/salon-admin-notify'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
-import { rateLimitByIp } from '@/lib/rate-limit'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
+import { isUuid } from '@/lib/validation'
 import { SUPABASE_PUBLIC_ENV_MISSING } from '@/lib/supabase-service-role-hint'
 import { getAppRole } from '@/lib/user-role'
 import { formatDatumVrijemeBelgrad } from '@/lib/termin-belgrade-vreme'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
 import { resolveCustomerForTermin, sendPushToAuthUser } from '@/lib/notifications/push-dispatch'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function getAnonClient() {
   const { url: supabaseUrl, anonKey: supabaseAnonKey, ok } = getPublicSupabaseEnv()
@@ -28,18 +28,9 @@ function getUserClient(authToken: string) {
   })
 }
 
-function getAuthToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (authHeader?.toLowerCase().startsWith('bearer ')) {
-    const token = authHeader.slice(7).trim()
-    if (token) return token
-  }
-  return null
-}
-
 /** Posle potvrde termina u dashboardu — šalje korisniku push notifikaciju (uvijek) i mejl (ako postoji email). */
 export async function POST(request: Request) {
-  const rl = rateLimitByIp(request, 'salon-notify-customer-confirm', { maxRequests: 40, windowMs: 60_000 })
+  const rl = await rateLimitByIpDistributed(request, 'salon-notify-customer-confirm', { maxRequests: 40, windowMs: 60_000 })
   if (!rl.ok) {
     return NextResponse.json({ error: 'Previše zahteva. Pokušajte za minut.' }, { status: 429 })
   }
@@ -49,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: SUPABASE_PUBLIC_ENV_MISSING }, { status: 500 })
   }
 
-  const token = getAuthToken(request)
+  const token = getBearerToken(request)
   if (!token) {
     return NextResponse.json({ error: 'Nedostaje Authorization: Bearer token.' }, { status: 401 })
   }
@@ -76,7 +67,7 @@ export async function POST(request: Request) {
   }
 
   const terminId = typeof body.termin_id === 'string' ? body.termin_id.trim() : ''
-  if (!terminId || !UUID_RE.test(terminId)) {
+  if (!terminId || !isUuid(terminId)) {
     return NextResponse.json({ error: 'Neispravan termin_id.' }, { status: 400 })
   }
 
@@ -86,25 +77,15 @@ export async function POST(request: Request) {
   }
   const db = hasServiceRoleKey() ? getServerSupabaseClient() || userClient : userClient
 
-  // Pronađi salon u vlasništvu prijavljenog korisnika (id ili fallback po emailu)
-  let { data: salonRow } = await db
-    .from('saloni')
-    .select('id, naziv, slug')
-    .eq('id', user.id)
-    .maybeSingle()
-
-  if (!salonRow && user.email) {
-    const byEmail = await db
-      .from('saloni')
-      .select('id, naziv, slug')
-      .eq('email', user.email)
-      .maybeSingle()
-    salonRow = byEmail.data
+  const owned = await resolveOwnedSalon<{ id: string; naziv?: string | null; slug?: string | null }>(
+    db,
+    user,
+    'id, naziv, slug',
+  )
+  if (!owned.ok) {
+    return NextResponse.json({ error: owned.error }, { status: owned.status })
   }
-
-  if (!salonRow) {
-    return NextResponse.json({ error: 'Salon nije pronađen za vaš nalog.' }, { status: 403 })
-  }
+  const salonRow = owned.salon
 
   const salonId = salonRow.id
   const salonNaziv = salonRow.naziv ? String(salonRow.naziv) : 'Salon'
@@ -118,7 +99,8 @@ export async function POST(request: Request) {
     .maybeSingle()
 
   if (tErr) {
-    return NextResponse.json({ error: tErr.message }, { status: 500 })
+    console.error('[notify-customer] query error:', tErr.message)
+    return NextResponse.json({ error: 'Pretraga termina nije uspjela.' }, { status: 500 })
   }
   if (!termin) {
     return NextResponse.json({ error: 'Termin nije pronađen.' }, { status: 404 })

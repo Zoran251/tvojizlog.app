@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { authPasswordViaApi } from '@/lib/auth-via-api'
@@ -9,12 +9,16 @@ import { formatAuthError } from '@/lib/format-auth-error'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import type { AppealSummary, BlacklistStatus } from '@/lib/blacklist'
 import BlacklistAppealCard from '@/components/blacklist-appeal-card'
+import { GoogleAuthButton } from '@/components/google-auth-button'
+
+const BLACKLIST_NOTICE_KEY = 'salonpro_google_blacklist_notice'
 
 function KupacPrijavaForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const nextPath = getSafeNextPath(searchParams.get('next'))
 
+  const blockedParam = searchParams.get('blocked') === '1'
   const [loading, setLoading] = useState(false)
   const [greska, setGreska] = useState('')
   const [forma, setForma] = useState({ email: '', lozinka: '' })
@@ -23,6 +27,31 @@ function KupacPrijavaForm() {
     appealToken: string | null
     latestAppeal: AppealSummary | null
   } | null>(null)
+
+  useEffect(() => {
+    if (!blockedParam) return
+    try {
+      const raw = window.sessionStorage.getItem(BLACKLIST_NOTICE_KEY)
+      if (!raw) return
+      window.sessionStorage.removeItem(BLACKLIST_NOTICE_KEY)
+      const parsed = JSON.parse(raw) as {
+        error?: string
+        blacklist_status?: BlacklistStatus | null
+        appeal_token?: string | null
+        latest_appeal?: AppealSummary | null
+      }
+      if (parsed.error) setGreska(formatAuthError(parsed.error))
+      if (parsed.blacklist_status?.blocked) {
+        setBlockedInfo({
+          blacklistStatus: parsed.blacklist_status,
+          appealToken: parsed.appeal_token ?? null,
+          latestAppeal: parsed.latest_appeal ?? null,
+        })
+      }
+    } catch {
+      // ignoriši neispravan sessionStorage zapis
+    }
+  }, [blockedParam])
 
   const handleLogin = async () => {
     if (!forma.email.trim() || !forma.lozinka) {
@@ -114,7 +143,12 @@ function KupacPrijavaForm() {
           />
         </div>
         <div>
-          <label style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: 6 }}>LOZINKA</label>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <label style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', display: 'block' }}>LOZINKA</label>
+            <Link href="/zaboravljena-lozinka" style={{ fontSize: 12, color: 'rgba(212,175,55,.65)', textDecoration: 'none' }}>
+              Zaboravili ste?
+            </Link>
+          </div>
           <input
             name="lozinka"
             type="password"
@@ -186,6 +220,19 @@ function KupacPrijavaForm() {
       >
         {loading ? 'Prijava…' : 'Prijavi se'}
       </button>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' }}>
+        <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.1)' }} />
+        <span style={{ fontSize: 12, color: 'rgba(245,240,232,.35)' }}>ili</span>
+        <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.1)' }} />
+      </div>
+
+      <GoogleAuthButton
+        intent="customer"
+        nextPath={nextPath}
+        label="Nastavi sa Google-om"
+        onError={(msg) => setGreska(msg)}
+      />
 
       <p style={{ marginTop: 20, fontSize: 13, color: 'rgba(245,240,232,.4)', textAlign: 'center' }}>
         Nemate nalog?{' '}

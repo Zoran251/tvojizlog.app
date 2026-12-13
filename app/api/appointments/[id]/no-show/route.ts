@@ -2,29 +2,28 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
+import { isUuid } from '@/lib/validation'
 
 type RouteCtx = { params: Promise<{ id: string }> }
 
-function getAuthHeaderToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (!authHeader?.toLowerCase().startsWith('bearer ')) return null
-  const token = authHeader.slice(7).trim()
-  return token || null
-}
-
 export async function POST(request: Request, context: RouteCtx) {
   try {
-    const terminId = (await context.params).id
-    if (!terminId) {
-      return NextResponse.json({ error: 'Nedostaje id termina.' }, { status: 400 })
+    const rl = await rateLimitByIpDistributed(request, 'appointments-no-show', {
+      maxRequests: 30,
+      windowMs: 60_000,
+    })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
     }
 
-    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    if (!uuidRe.test(terminId)) {
+    const terminId = (await context.params).id?.trim() || ''
+    if (!terminId || !isUuid(terminId)) {
       return NextResponse.json({ error: 'Nevažeći format ID-a.' }, { status: 400 })
     }
 
-    const authToken = getAuthHeaderToken(request)
+    const authToken = getBearerToken(request)
     if (!authToken) {
       return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
     }
@@ -47,7 +46,12 @@ export async function POST(request: Request, context: RouteCtx) {
       return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
     }
 
-    // Provjeri da termin pripada salonu ulogovanog vlasnika
+    const owned = await resolveOwnedSalon(supabase, userData.user, 'id')
+    if (!owned.ok) {
+      return NextResponse.json({ error: owned.error }, { status: owned.status })
+    }
+    const salonId = owned.salon.id
+
     const { data: terminRow, error: terminErr } = await supabase
       .from('termini')
       .select('id, salon_id, client_id, ime_klijenta, telefon_klijenta')
@@ -55,9 +59,10 @@ export async function POST(request: Request, context: RouteCtx) {
       .maybeSingle()
 
     if (terminErr) {
-      return NextResponse.json({ error: terminErr.message }, { status: 500 })
+      console.error('[no-show] termin lookup error:', terminErr.message)
+      return NextResponse.json({ error: 'Greška pri provjeri termina.' }, { status: 500 })
     }
-    if (!terminRow || terminRow.salon_id !== userData.user.id) {
+    if (!terminRow || terminRow.salon_id !== salonId) {
       return NextResponse.json({ error: 'Termin nije pronađen ili ne pripada vašem salonu.' }, { status: 404 })
     }
 
@@ -69,11 +74,12 @@ export async function POST(request: Request, context: RouteCtx) {
       const missingFn =
         /mark_appointment_no_show|function .* does not exist|Could not find the function/i.test(error.message)
       if (!missingFn) {
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        console.error('[no-show] RPC error:', error.message)
+        return NextResponse.json({ error: 'Označavanje nedolaska nije uspjelo.' }, { status: 500 })
       }
 
       // Fallback ako nova migracija još nije primijenjena u bazi
-      await supabase.from('termini').update({ status: 'nije_dosao' }).eq('id', terminId).eq('salon_id', userData.user.id)
+      await supabase.from('termini').update({ status: 'nije_dosao' }).eq('id', terminId).eq('salon_id', salonId)
 
       let authUserId: string | null = null
       let ime = terminRow.ime_klijenta as string | null
@@ -95,17 +101,36 @@ export async function POST(request: Request, context: RouteCtx) {
       if (telefon) {
         const { computeNextStrikeDates, normalizePhone } = await import('@/lib/blacklist')
         const normTel = normalizePhone(telefon)
-        const { data: existingRows } = await supabase
-          .from('kupci_crna_lista')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(200)
+        const orFilters: string[] = []
+        if (authUserId) orFilters.push(`auth_user_id.eq.${authUserId}`)
+        if (normTel) orFilters.push(`telefon_norm.eq.${normTel}`)
 
-        const existing = (existingRows || []).find(
-          (r: Record<string, unknown>) =>
+        let existingRows: Array<Record<string, unknown>> | null = null
+        if (orFilters.length > 0) {
+          const { data: normRows, error: normErr } = await supabase
+            .from('kupci_crna_lista')
+            .select('*')
+            .or(orFilters.join(','))
+            .order('created_at', { ascending: false })
+            .limit(20)
+          if (!normErr && normRows) {
+            existingRows = normRows as Array<Record<string, unknown>>
+          }
+        }
+        if (!existingRows) {
+          const { data: fallbackRows } = await supabase
+            .from('kupci_crna_lista')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(200)
+          existingRows = (fallbackRows || []) as Array<Record<string, unknown>>
+        }
+
+        const existing = existingRows.find(
+          (r) =>
             (authUserId && r.auth_user_id === authUserId) ||
             (normTel && normalizePhone(String(r.telefon || '')) === normTel),
-        ) as Record<string, unknown> | undefined
+        )
 
         const prevCount = existing ? Number(existing.broj_prekrsaja ?? 1) : 0
         const strike = computeNextStrikeDates(prevCount)
@@ -119,7 +144,7 @@ export async function POST(request: Request, context: RouteCtx) {
               ime,
               razlog: 'nije_dosao',
               minuta_pre_otkazivanja: 0,
-              salon_id: userData.user.id,
+              salon_id: salonId,
               termin_id: terminId,
               nivo: strike.nivo,
               broj_prekrsaja: strike.broj_prekrsaja,
@@ -135,7 +160,7 @@ export async function POST(request: Request, context: RouteCtx) {
             ime,
             razlog: 'nije_dosao',
             minuta_pre_otkazivanja: 0,
-            salon_id: userData.user.id,
+            salon_id: salonId,
             termin_id: terminId,
             nivo: strike.nivo,
             broj_prekrsaja: strike.broj_prekrsaja,

@@ -2,17 +2,36 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
 import { datumKljucBelgrad } from '@/lib/termin-belgrade-vreme'
 import { parseTimeToMinutes } from '@/lib/zaposleni-schedule'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { isUuid } from '@/lib/validation'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
-  const salon_id = request.nextUrl.searchParams.get('salon_id')
-  const datum = request.nextUrl.searchParams.get('datum')
-  const usluga_id = request.nextUrl.searchParams.get('usluga_id')
-  const zaposleni_id = request.nextUrl.searchParams.get('zaposleni_id')
+  const rl = await rateLimitByIpDistributed(request, 'termini-available', { maxRequests: 120, windowMs: 60_000 })
+  if (!rl.ok) {
+    return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+  }
+
+  const salon_id = request.nextUrl.searchParams.get('salon_id')?.trim() || ''
+  const datum = request.nextUrl.searchParams.get('datum')?.trim() || ''
+  const usluga_id = request.nextUrl.searchParams.get('usluga_id')?.trim() || null
+  const zaposleni_id = request.nextUrl.searchParams.get('zaposleni_id')?.trim() || null
 
   if (!salon_id || !datum) {
     return NextResponse.json({ error: 'salon_id i datum su obavezni' }, { status: 400 })
+  }
+
+  if (!isUuid(salon_id)) {
+    return NextResponse.json({ error: 'Neispravan salon_id' }, { status: 400 })
+  }
+
+  if (usluga_id && !isUuid(usluga_id)) {
+    return NextResponse.json({ error: 'Neispravan usluga_id' }, { status: 400 })
+  }
+
+  if (zaposleni_id && !isUuid(zaposleni_id)) {
+    return NextResponse.json({ error: 'Neispravan zaposleni_id' }, { status: 400 })
   }
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
@@ -22,11 +41,23 @@ export async function GET(request: NextRequest) {
   const supabase = getServerSupabaseClient()
   if (!supabase) return NextResponse.json({ error: 'Server config error' }, { status: 500 })
 
-  const { data: rawSalon } = await supabase
+  const { data: rawSalonData } = await supabase
     .from('saloni')
     .select('radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno')
     .eq('id', salon_id)
-    .single() as any
+    .single()
+
+  const rawSalon = rawSalonData as {
+    radno_od?: string | null
+    radno_do?: string | null
+    radni_dani_od?: string | null
+    radni_dani_do?: string | null
+    subota_od?: string | null
+    subota_do?: string | null
+    nedelja_od?: string | null
+    nedelja_do?: string | null
+    nedelja_zatvoreno?: boolean | null
+  } | null
 
   if (!rawSalon) return NextResponse.json({ available: [] })
 
@@ -58,31 +89,32 @@ export async function GET(request: NextRequest) {
   if (zatvorenoMin <= otvorenoMin) return NextResponse.json({ available: [] })
 
   // Učitaj aktivne zaposlene za provjeru smjena, pauza i raspodjele termina
-  let activeStaff: Array<{
+  type ActiveStaffRow = {
     id: string
     aktivan?: boolean
     smjena_od?: string | null
     smjena_do?: string | null
     pauza_od?: string | null
     pauza_do?: string | null
-  }> = []
+  }
+  let activeStaff: ActiveStaffRow[] = []
 
-  const staffRes = await (supabase
+  const staffRes = await supabase
     .from('zaposleni')
     .select('id, aktivan, smjena_od, smjena_do, pauza_od, pauza_do')
     .eq('salon_id', salon_id)
-    .eq('aktivan', true) as any)
+    .eq('aktivan', true)
 
   if (!staffRes.error && Array.isArray(staffRes.data)) {
-    activeStaff = staffRes.data
+    activeStaff = staffRes.data as ActiveStaffRow[]
   } else if (staffRes.error && /smjena_od|smjena_do|pauza_od|pauza_do|column|schema cache/i.test(staffRes.error.message)) {
-    const legacyStaff = await (supabase
+    const legacyStaff = await supabase
       .from('zaposleni')
       .select('id, aktivan')
       .eq('salon_id', salon_id)
-      .eq('aktivan', true) as any)
+      .eq('aktivan', true)
     if (!legacyStaff.error && Array.isArray(legacyStaff.data)) {
-      activeStaff = legacyStaff.data
+      activeStaff = legacyStaff.data as ActiveStaffRow[]
     }
   }
 
@@ -96,12 +128,12 @@ export async function GET(request: NextRequest) {
   if (effectiveEmpId) {
     const emp = activeStaff.find((z) => z.id === effectiveEmpId) || null
     if (!emp && zaposleni_id) {
-      const { data: specificEmp } = await (supabase
+      const { data: specificEmp } = await supabase
         .from('zaposleni')
         .select('id, aktivan')
         .eq('id', zaposleni_id)
         .eq('salon_id', salon_id)
-        .maybeSingle() as any)
+        .maybeSingle()
       if (specificEmp && specificEmp.aktivan === false) {
         return NextResponse.json({ available: [] })
       }
@@ -133,7 +165,7 @@ export async function GET(request: NextRequest) {
       .select('trajanje')
       .eq('id', usluga_id)
       .eq('salon_id', salon_id)
-      .maybeSingle() as any
+      .maybeSingle()
     if (usluga?.trajanje) trajanje = Math.max(5, Math.min(480, Number(usluga.trajanje)))
   }
 
@@ -141,13 +173,13 @@ export async function GET(request: NextRequest) {
   const dayStart = new Date(centerUtc.getTime() - 24 * 60 * 60 * 1000).toISOString()
   const dayEnd = new Date(centerUtc.getTime() + 24 * 60 * 60 * 1000).toISOString()
 
-  const { data: allDayAppointments } = await (supabase
+  const { data: allDayAppointments } = await supabase
     .from('termini')
     .select('datum_vrijeme, usluga_id, zaposleni_id')
     .eq('salon_id', salon_id)
     .gte('datum_vrijeme', dayStart)
     .lte('datum_vrijeme', dayEnd)
-    .not('status', 'in', '("otkazan","nije_dosao")') as any)
+    .not('status', 'in', '("otkazan","nije_dosao")')
 
   const appointments = ((allDayAppointments || []) as Array<{
     datum_vrijeme: string
@@ -163,9 +195,9 @@ export async function GET(request: NextRequest) {
       .from('usluge')
       .select('id, trajanje')
       .eq('salon_id', salon_id)
-      .in('id', uslugaIds) as any
+      .in('id', uslugaIds)
     if (usluge) {
-      for (const u of usluge) {
+      for (const u of usluge as Array<{ id: string; trajanje?: number | null }>) {
         trajanja[u.id] = u.trajanje ? Math.max(5, Math.min(480, Number(u.trajanje))) : 30
       }
     }

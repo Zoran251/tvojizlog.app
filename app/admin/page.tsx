@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
-import { isPlatformAdminEmail } from '@/lib/platform-admin'
+import { fileToUslugaSlikaDataUrl } from '@/lib/usluga-slika'
 
 type AdminTab = 'saloni' | 'usluge' | 'lager' | 'termini' | 'zaposleni' | 'rashodi' | 'lojalnost' | 'kupci_crna_lista' | 'zalbe' | 'pretplate' | 'poruke'
 
@@ -27,6 +27,14 @@ const TAB_LABELS: Record<AdminTab, string> = {
   poruke: 'Poruke',
 }
 
+class ApiAuthError extends Error {
+  code?: string
+  constructor(message: string, code?: string) {
+    super(message)
+    this.code = code
+  }
+}
+
 async function fetchToken(): Promise<string> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session?.access_token) throw new Error('Sesija je istekla.')
@@ -35,9 +43,9 @@ async function fetchToken(): Promise<string> {
 
 async function apiGet(token: string, table: string) {
   const res = await fetch(`/api/admin/data?table=${table}`, { headers: { Authorization: `Bearer ${token}` } })
-  const json = await res.json()
-  if (!res.ok) throw new Error(json.error || 'Greška')
-  return json.data as AdminDataRow[]
+  const json = (await res.json()) as { error?: string; code?: string; data?: AdminDataRow[] }
+  if (!res.ok) throw new ApiAuthError(json.error || 'Greška', json.code)
+  return (json.data || []) as AdminDataRow[]
 }
 
 async function apiSave(token: string, table: string, data: Record<string, unknown>, id?: string) {
@@ -47,8 +55,8 @@ async function apiSave(token: string, table: string, data: Record<string, unknow
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(id ? { ...data, _table: table, id } : { ...data, _table: table }),
   })
-  const json = await res.json()
-  if (!res.ok) throw new Error(json.error || 'Čuvanje nije uspjelo.')
+  const json = (await res.json()) as { error?: string; code?: string; data?: AdminDataRow }
+  if (!res.ok) throw new ApiAuthError(json.error || 'Čuvanje nije uspjelo.', json.code)
   return json.data as AdminDataRow
 }
 
@@ -57,15 +65,32 @@ async function apiDelete(token: string, table: string, id: string) {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   })
-  const json = await res.json()
-  if (!res.ok) throw new Error(json.error || 'Brisanje nije uspjelo.')
+  const json = (await res.json()) as { error?: string; code?: string }
+  if (!res.ok) throw new ApiAuthError(json.error || 'Brisanje nije uspjelo.', json.code)
   return json
+}
+
+interface MfaFactorItem {
+  id: string
+  friendly_name?: string
+  status?: string
 }
 
 export default function AdminPage() {
   const router = useRouter()
   const [ucitavanje, setUcitavanje] = useState(true)
   const [autorizovan, setAutorizovan] = useState(false)
+  const [mfaGateRequired, setMfaGateRequired] = useState(false)
+  const [mfaEnrolled, setMfaEnrolled] = useState(false)
+  const [mfaShowModal, setMfaShowModal] = useState(false)
+  const [mfaFactors, setMfaFactors] = useState<MfaFactorItem[]>([])
+  const [mfaEnrollData, setMfaEnrollData] = useState<{ factor_id: string; qr_code: string; secret: string } | null>(null)
+  const [mfaChallengeId, setMfaChallengeId] = useState<string | null>(null)
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null)
+  const [mfaCode, setMfaCode] = useState('')
+  const [mfaBusy, setMfaBusy] = useState(false)
+  const [mfaError, setMfaError] = useState('')
+  const [mfaSuccess, setMfaSuccess] = useState('')
   const [aktivnaTabela, setAktivnaTabela] = useState<AdminTab>('saloni')
   const [podaci, setPodaci] = useState<AdminDataRow[]>([])
   const [forma, setForma] = useState<Record<string, string>>({})
@@ -105,9 +130,9 @@ export default function AdminPage() {
   const ucitajPodatke = useCallback(async (token: string, tabela: string) => {
     if (tabela === 'pretplate') {
       const res = await fetch('/api/admin/pretplate', { headers: { Authorization: `Bearer ${token}` } })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Greška')
-      setPodaci(json.data)
+      const json = (await res.json()) as { error?: string; code?: string; data?: AdminDataRow[] }
+      if (!res.ok) throw new ApiAuthError(json.error || 'Greška', json.code)
+      setPodaci(json.data || [])
       setGreska('')
       setUspjeh('')
       setForma({})
@@ -117,8 +142,8 @@ export default function AdminPage() {
     }
     if (tabela === 'zalbe') {
       const res = await fetch('/api/admin/zalbe', { headers: { Authorization: `Bearer ${token}` } })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error || 'Greška')
+      const json = (await res.json()) as { error?: string; code?: string; data?: AdminDataRow[]; pending_count?: number }
+      if (!res.ok) throw new ApiAuthError(json.error || 'Greška', json.code)
       const rows = (json.data || []) as AdminDataRow[]
       setPodaci(rows)
       setPendingZalbeCount(
@@ -147,6 +172,55 @@ export default function AdminPage() {
     }
   }, [])
 
+  const ucitajMfaFaktore = useCallback(async (token: string): Promise<MfaFactorItem[]> => {
+    const res = await fetch('/api/auth/mfa', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'list' }),
+    })
+    const json = (await res.json()) as { factors?: MfaFactorItem[] }
+    const lista = Array.isArray(json.factors) ? json.factors : []
+    setMfaFactors(lista)
+    return lista
+  }, [])
+
+  const pokreniMfaVerifikaciju = useCallback(async (token: string) => {
+    setMfaError('')
+    const faktori = await ucitajMfaFaktore(token)
+    const verifikovani = faktori.find((f) => f.status === 'verified')
+    if (verifikovani) {
+      setMfaFactorId(verifikovani.id)
+      const chRes = await fetch('/api/auth/mfa', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'challenge', factor_id: verifikovani.id }),
+      })
+      const chJson = (await chRes.json()) as { challenge_id?: string; error?: string }
+      if (chRes.ok && chJson.challenge_id) {
+        setMfaChallengeId(chJson.challenge_id)
+      }
+      setMfaEnrollData(null)
+      return
+    }
+
+    const enRes = await fetch('/api/auth/mfa', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'enroll' }),
+    })
+    const enJson = (await enRes.json()) as { factor_id?: string; qr_code?: string; secret?: string; error?: string }
+    if (!enRes.ok || !enJson.factor_id) {
+      setMfaError(enJson.error || 'Aktivacija 2FA nije uspjela.')
+      return
+    }
+    setMfaFactorId(enJson.factor_id)
+    setMfaEnrollData({
+      factor_id: enJson.factor_id,
+      qr_code: enJson.qr_code || '',
+      secret: enJson.secret || '',
+    })
+  }, [ucitajMfaFaktore])
+
   useEffect(() => {
     let cancelled = false
     const init = async () => {
@@ -154,8 +228,28 @@ export default function AdminPage() {
         const session = await waitForClientSession()
         if (cancelled) return
         if (!session?.user) { router.replace('/login'); return }
-        if (!isPlatformAdminEmail(session.user.email)) { router.replace('/dashboard'); return }
+
+        const meRes = await fetch('/api/admin/me', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        })
+        if (!meRes.ok) { router.replace('/dashboard'); return }
+        const meJson = (await meRes.json()) as {
+          is_admin?: boolean
+          mfa_required?: boolean
+          mfa_enrolled?: boolean
+        }
+        if (cancelled) return
+        if (!meJson.is_admin) { router.replace('/dashboard'); return }
+
         setAutorizovan(true)
+        setMfaEnrolled(Boolean(meJson.mfa_enrolled))
+
+        if (meJson.mfa_required) {
+          setMfaGateRequired(true)
+          await pokreniMfaVerifikaciju(session.access_token)
+          return
+        }
+
         const tabParam =
           typeof window !== 'undefined'
             ? (new URLSearchParams(window.location.search).get('tab') as AdminTab | null)
@@ -163,10 +257,19 @@ export default function AdminPage() {
         const initialTab: AdminTab =
           tabParam && Object.prototype.hasOwnProperty.call(TAB_LABELS, tabParam) ? tabParam : 'saloni'
         if (initialTab !== 'saloni') setAktivnaTabela(initialTab)
-        await Promise.all([
-          ucitajPodatke(session.access_token, initialTab),
-          osvjeziBrojZalbi(session.access_token),
-        ])
+        try {
+          await Promise.all([
+            ucitajPodatke(session.access_token, initialTab),
+            osvjeziBrojZalbi(session.access_token),
+          ])
+        } catch (err) {
+          if (err instanceof ApiAuthError && err.code === 'MFA_REQUIRED') {
+            setMfaGateRequired(true)
+            await pokreniMfaVerifikaciju(session.access_token)
+            return
+          }
+          throw err
+        }
       } catch (e) {
         if (!cancelled) setGreska(e instanceof Error ? e.message : 'Greška.')
       } finally { if (!cancelled) setUcitavanje(false) }
@@ -305,8 +408,116 @@ export default function AdminPage() {
   }
 
   const odjava = async () => {
-    await supabase.auth.signOut()
+    await Promise.allSettled([
+      supabase.auth.signOut(),
+      fetch('/api/auth/signout', { method: 'POST' }),
+    ])
     router.push('/login')
+  }
+
+  const verifikujMfaKod = async () => {
+    const cleanCode = mfaCode.trim()
+    if (!/^\d{6,8}$/.test(cleanCode)) {
+      setMfaError('Unesite 6-cifreni kod iz autentifikatora.')
+      return
+    }
+    const targetFactorId = mfaEnrollData?.factor_id || mfaFactorId
+    if (!targetFactorId) {
+      setMfaError('2FA faktor nije spreman. Osvježite stranicu.')
+      return
+    }
+    setMfaBusy(true)
+    setMfaError('')
+    setMfaSuccess('')
+    try {
+      let token = await fetchToken()
+      let chId = mfaChallengeId
+      if (!chId) {
+        const chRes = await fetch('/api/auth/mfa', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'challenge', factor_id: targetFactorId }),
+        })
+        const chJson = (await chRes.json()) as { challenge_id?: string; error?: string }
+        if (!chRes.ok || !chJson.challenge_id) {
+          throw new Error(chJson.error || 'Pokretanje 2FA provjere nije uspjelo.')
+        }
+        chId = chJson.challenge_id
+        setMfaChallengeId(chId)
+      }
+
+      const vRes = await fetch('/api/auth/mfa', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          factor_id: targetFactorId,
+          challenge_id: chId,
+          code: cleanCode,
+        }),
+      })
+      const vJson = (await vRes.json()) as {
+        ok?: boolean
+        error?: string
+        session?: { access_token?: string; refresh_token?: string }
+      }
+      if (!vRes.ok || !vJson.ok) {
+        setMfaChallengeId(null)
+        throw new Error(vJson.error || 'Kod nije tačan ili je istekao.')
+      }
+
+      if (vJson.session?.access_token && vJson.session?.refresh_token) {
+        await supabase.auth.setSession({
+          access_token: vJson.session.access_token,
+          refresh_token: vJson.session.refresh_token,
+        })
+        token = vJson.session.access_token
+      } else {
+        const { data: refreshed } = await supabase.auth.refreshSession()
+        if (refreshed.session?.access_token) {
+          token = refreshed.session.access_token
+        }
+      }
+
+      setMfaCode('')
+      setMfaChallengeId(null)
+      setMfaEnrollData(null)
+      setMfaEnrolled(true)
+      setMfaGateRequired(false)
+      setMfaShowModal(false)
+      setMfaSuccess('2FA verifikacija uspješna.')
+      await ucitajMfaFaktore(token)
+      await Promise.all([
+        ucitajPodatke(token, aktivnaTabela),
+        osvjeziBrojZalbi(token),
+      ])
+    } catch (e) {
+      setMfaError(e instanceof Error ? e.message : 'Greška pri 2FA verifikaciji.')
+    } finally {
+      setMfaBusy(false)
+    }
+  }
+
+  const ukloniMfaFaktor = async (factorId: string) => {
+    setMfaBusy(true)
+    setMfaError('')
+    try {
+      const token = await fetchToken()
+      const res = await fetch('/api/auth/mfa', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'unenroll', factor_id: factorId }),
+      })
+      const json = (await res.json()) as { error?: string }
+      if (!res.ok) throw new Error(json.error || 'Uklanjanje 2FA nije uspjelo.')
+      const ostali = await ucitajMfaFaktore(token)
+      setMfaEnrolled(ostali.some((f) => f.status === 'verified'))
+      setMfaSuccess('2FA faktor je uklonjen.')
+    } catch (e) {
+      setMfaError(e instanceof Error ? e.message : 'Greška.')
+    } finally {
+      setMfaBusy(false)
+    }
   }
 
   const getFields = (): string[] => {
@@ -338,6 +549,78 @@ export default function AdminPage() {
 
   if (!autorizovan) return null
 
+  if (mfaGateRequired) {
+    return (
+      <div style={{ background: '#0a0a0a', minHeight: '100vh', color: text, fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+        <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: `0.5px solid ${goldBorder}`, background: 'rgba(10,10,10,.97)' }}>
+          <span style={{ fontSize: '20px', fontWeight: 500, color: gold }}>SalonPro Admin</span>
+          <button onClick={() => void odjava()} style={{ background: 'transparent', border: `0.5px solid ${goldBorder}`, color: muted, padding: '8px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px' }}>
+            Odjava
+          </button>
+        </nav>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+          <div style={{ ...cardStyle, maxWidth: '440px', width: '100%' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 500, color: text, marginBottom: '8px' }}>
+              {mfaEnrollData ? 'Aktiviraj 2FA zaštitu' : 'Potvrda identiteta (2FA)'}
+            </h1>
+            <p style={{ fontSize: '13px', color: muted, lineHeight: 1.55, marginBottom: '18px' }}>
+              {mfaEnrollData
+                ? 'Skenirajte QR kod u aplikaciji (Google Authenticator / Authy / 1Password), zatim unesite 6-cifreni kod.'
+                : 'Unesite 6-cifreni kod iz vaše Authenticator aplikacije za pristup Admin panelu.'}
+            </p>
+            {mfaEnrollData && (
+              <div style={{ marginBottom: '16px', padding: '14px', background: '#161616', borderRadius: '12px', border: `0.5px solid ${goldBorder}`, textAlign: 'center' }}>
+                {mfaEnrollData.qr_code && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={mfaEnrollData.qr_code}
+                    alt="2FA QR kod"
+                    style={{ width: '180px', height: '180px', margin: '0 auto 12px', background: '#fff', padding: '8px', borderRadius: '10px' }}
+                  />
+                )}
+                {mfaEnrollData.secret && (
+                  <div style={{ fontSize: '12px', color: muted, wordBreak: 'break-all' }}>
+                    Ručni ključ: <strong style={{ color: gold }}>{mfaEnrollData.secret}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+            <div style={{ marginBottom: '14px' }}>
+              <label style={labelStyle}>6-CIFRENI KOD</label>
+              <input
+                style={{ ...inputStyle, textAlign: 'center', fontSize: '18px', letterSpacing: '4px' }}
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="000000"
+                value={mfaCode}
+                onChange={(e) => { setMfaCode(e.target.value.replace(/\D/g, '')); setMfaError('') }}
+                onKeyDown={(e) => e.key === 'Enter' && void verifikujMfaKod()}
+              />
+            </div>
+            {mfaError && (
+              <div style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.3)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#ff6b6b', marginBottom: '12px' }}>
+                {mfaError}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={mfaBusy}
+              onClick={() => void verifikujMfaKod()}
+              style={{
+                width: '100%', padding: '13px', borderRadius: '12px', border: 'none',
+                background: `linear-gradient(135deg,${gold},#b8960c)`, color: '#0a0a0a',
+                fontSize: '14px', fontWeight: 600, cursor: mfaBusy ? 'wait' : 'pointer',
+              }}
+            >
+              {mfaBusy ? 'Provjera…' : 'Potvrdi i nastavi →'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const fields = getFields()
   const tabNav: AdminTab[] = ['saloni', 'usluge', 'lager', 'termini', 'zaposleni', 'rashodi', 'lojalnost', 'kupci_crna_lista', 'zalbe', 'pretplate', 'poruke']
   const ignoreFields = new Set(['created_at', 'updated_at', '_table'])
@@ -350,10 +633,104 @@ export default function AdminPage() {
           <span style={{ fontSize: '13px', color: muted }}>Admin panel</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setMfaShowModal(true)
+              setMfaError('')
+              setMfaSuccess('')
+              void fetchToken().then((t) => ucitajMfaFaktore(t)).catch(() => undefined)
+            }}
+            style={{
+              background: 'transparent',
+              border: `0.5px solid ${mfaEnrolled ? 'rgba(76,175,129,.45)' : goldBorder}`,
+              color: mfaEnrolled ? '#4caf81' : gold,
+              padding: '8px 14px',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              fontSize: '13px',
+            }}
+          >
+            {mfaEnrolled ? '2FA ✓' : 'Aktiviraj 2FA'}
+          </button>
           <Link href="/dashboard" style={{ background: 'transparent', border: `0.5px solid ${goldBorder}`, color: muted, padding: '8px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px', textDecoration: 'none' }}>Dashboard</Link>
-          <button onClick={odjava} style={{ background: 'transparent', border: `0.5px solid ${goldBorder}`, color: muted, padding: '8px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px' }}>Odjava</button>
+          <button onClick={() => void odjava()} style={{ background: 'transparent', border: `0.5px solid ${goldBorder}`, color: muted, padding: '8px 14px', borderRadius: '10px', cursor: 'pointer', fontSize: '13px' }}>Odjava</button>
         </div>
       </nav>
+
+      {mfaShowModal && (
+        <div
+          role="presentation"
+          onClick={(e) => { if (e.target === e.currentTarget) setMfaShowModal(false) }}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
+        >
+          <div style={{ ...cardStyle, maxWidth: '460px', width: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ fontSize: '16px', fontWeight: 500 }}>Dvofaktorska zaštita (2FA TOTP)</h3>
+              <button type="button" onClick={() => setMfaShowModal(false)} style={{ background: 'transparent', border: `0.5px solid ${goldBorder}`, color: muted, padding: '6px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px' }}>
+                Zatvori
+              </button>
+            </div>
+            {mfaError && <div style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.3)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#ff6b6b', marginBottom: '12px' }}>{mfaError}</div>}
+            {mfaSuccess && <div style={{ background: 'rgba(50,200,100,.1)', border: '0.5px solid rgba(50,200,100,.3)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#4caf81', marginBottom: '12px' }}>{mfaSuccess}</div>}
+            {mfaFactors.filter((x) => x.status === 'verified').length > 0 && (
+              <div style={{ marginBottom: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {mfaFactors.filter((x) => x.status === 'verified').map((fac) => (
+                  <div key={fac.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: '#1a1a1a', borderRadius: '10px', border: `0.5px solid ${goldBorder}` }}>
+                    <span style={{ fontSize: '13px', color: text }}>{fac.friendly_name || 'Authenticator TOTP'}</span>
+                    <button
+                      type="button"
+                      disabled={mfaBusy}
+                      onClick={() => void ukloniMfaFaktor(fac.id)}
+                      style={{ background: 'rgba(220,50,50,.12)', border: '0.5px solid rgba(220,50,50,.35)', color: '#ff6b6b', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', cursor: 'pointer' }}
+                    >
+                      Ukloni
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {mfaEnrollData ? (
+              <div>
+                <div style={{ marginBottom: '12px', textAlign: 'center', background: '#161616', padding: '12px', borderRadius: '10px' }}>
+                  {mfaEnrollData.qr_code && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={mfaEnrollData.qr_code} alt="2FA QR kod" style={{ width: '160px', height: '160px', margin: '0 auto 10px', background: '#fff', padding: '6px', borderRadius: '8px' }} />
+                  )}
+                  <div style={{ fontSize: '11px', color: muted, wordBreak: 'break-all' }}>Tajni ključ: <strong style={{ color: gold }}>{mfaEnrollData.secret}</strong></div>
+                </div>
+                <input
+                  style={{ ...inputStyle, textAlign: 'center', marginBottom: '10px', letterSpacing: '3px' }}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Unesite 6-cifreni kod"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
+                />
+                <button
+                  type="button"
+                  disabled={mfaBusy}
+                  onClick={() => void verifikujMfaKod()}
+                  style={{ width: '100%', padding: '12px', borderRadius: '10px', border: 'none', background: `linear-gradient(135deg,${gold},#b8960c)`, color: '#0a0a0a', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  {mfaBusy ? 'Provjera…' : 'Potvrdi i aktiviraj 2FA'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={mfaBusy}
+                onClick={() => {
+                  void fetchToken().then((t) => pokreniMfaVerifikaciju(t)).catch((e) => setMfaError(e instanceof Error ? e.message : 'Greška'))
+                }}
+                style={{ width: '100%', padding: '12px', borderRadius: '10px', border: 'none', background: `linear-gradient(135deg,${gold},#b8960c)`, color: '#0a0a0a', fontWeight: 600, cursor: 'pointer' }}
+              >
+                + Dodaj Authenticator aplikaciju
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -676,15 +1053,18 @@ export default function AdminPage() {
                               )}
                               <label style={{ background: 'transparent', color: muted, border: `0.5px solid ${goldBorder}`, padding: '10px 16px', borderRadius: '10px', fontSize: '12px', cursor: 'pointer', display: 'inline-block', textAlign: 'center', fontFamily: 'sans-serif' }}>
                                 Izaberi fajl
-                                <input type="file" accept="image/*" style={{ display: 'none' }}
-                                  onChange={e => {
+                                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif" style={{ display: 'none' }}
+                                  onChange={async (e) => {
                                     const file = e.target.files?.[0]
-                                    if (!file) return
-                                    if (file.size > 5 * 1024 * 1024) { alert('Maksimalna veličina je 5MB.'); return }
-                                    const reader = new FileReader()
-                                    reader.onload = ev => setForma({ ...forma, [f]: ev.target?.result as string })
-                                    reader.readAsDataURL(file)
                                     e.target.value = ''
+                                    if (!file) return
+                                    try {
+                                      const dataUrl = await fileToUslugaSlikaDataUrl(file, { maxEdge: 1000, maxBytes: 4 * 1024 * 1024 })
+                                      setForma((prev) => ({ ...prev, [f]: dataUrl }))
+                                      setGreska('')
+                                    } catch (err) {
+                                      setGreska(err instanceof Error ? err.message : 'Učitavanje slike nije uspjelo.')
+                                    }
                                   }} />
                               </label>
                               {forma[f] && (

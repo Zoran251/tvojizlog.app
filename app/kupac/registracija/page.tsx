@@ -1,7 +1,7 @@
 'use client'
 
 import type { CSSProperties } from 'react'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { authPasswordViaApi } from '@/lib/auth-via-api'
@@ -10,6 +10,7 @@ import { getSafeNextPath, parseSalonSlugFromPath } from '@/lib/safe-next-path'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
+import { GoogleAuthButton } from '@/components/google-auth-button'
 
 async function linkKupacNaSalon(params: {
   salonId: string
@@ -23,9 +24,11 @@ async function linkKupacNaSalon(params: {
 
   const res = await fetch('/api/clients/link', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify({
-      auth_token: token,
       salon_id: params.salonId,
       ime: params.ime,
       telefon: params.telefon,
@@ -37,59 +40,154 @@ async function linkKupacNaSalon(params: {
   return { ok: true }
 }
 
+function buildCustomerNextUrl(nextPath: string): string {
+  if (!nextPath.startsWith('/salon/')) return nextPath
+  return `${nextPath}?zakazi=1#salon-zakazivanje-forma`
+}
+
 function KupacRegistracijaForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const nextPath = getSafeNextPath(searchParams.get('next'))
+  const googleParam = searchParams.get('google') === '1'
 
   const [loading, setLoading] = useState(false)
   const [greska, setGreska] = useState('')
+  const [googleSession, setGoogleSession] = useState<{ userId: string; email: string } | null>(null)
   const [forma, setForma] = useState({ ime: '', telefon: '', email: '', lozinka: '' })
 
+  useEffect(() => {
+    if (!googleParam) return
+    let cancelled = false
+
+    const hydrateGoogleCustomer = async () => {
+      const session = await waitForClientSession(10, 80)
+      if (cancelled || !session?.user) return
+
+      const meta = (session.user.user_metadata || {}) as Record<string, unknown>
+      const googleName =
+        (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+        (typeof meta.name === 'string' && meta.name.trim()) ||
+        ''
+      const googleEmail = (session.user.email || '').trim()
+
+      const { data: existingKupac } = await supabase
+        .from('kupac_nalozi')
+        .select('ime, telefon')
+        .eq('auth_user_id', session.user.id)
+        .maybeSingle()
+
+      if (cancelled) return
+
+      const existingPhone = typeof existingKupac?.telefon === 'string' ? existingKupac.telefon.trim() : ''
+      if (existingPhone.length >= 5) {
+        const slug = parseSalonSlugFromPath(nextPath)
+        if (slug) {
+          let salonIdForLink: string | null = null
+          const pubSalon = await supabase
+            .from('saloni_public' as 'saloni')
+            .select('id')
+            .eq('slug', slug)
+            .maybeSingle()
+          if (!pubSalon.error && pubSalon.data?.id) {
+            salonIdForLink = pubSalon.data.id
+          } else if (pubSalon.error) {
+            const { data: salonRow } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
+            if (salonRow?.id) salonIdForLink = salonRow.id
+          }
+          if (salonIdForLink) {
+            await linkKupacNaSalon({
+              salonId: salonIdForLink,
+              ime: (typeof existingKupac?.ime === 'string' && existingKupac.ime.trim()) || googleName || 'Klijent',
+              telefon: existingPhone,
+              email: googleEmail,
+            })
+          }
+        }
+        router.replace(buildCustomerNextUrl(nextPath))
+        router.refresh()
+        return
+      }
+
+      setGoogleSession({ userId: session.user.id, email: googleEmail })
+      setForma((prev) => ({
+        ...prev,
+        ime: prev.ime || (typeof existingKupac?.ime === 'string' ? existingKupac.ime : '') || googleName,
+        email: prev.email || googleEmail,
+      }))
+    }
+
+    void hydrateGoogleCustomer()
+    return () => {
+      cancelled = true
+    }
+  }, [googleParam, nextPath, router])
+
   const handleSubmit = async () => {
-    const email = forma.email.trim()
     const ime = forma.ime.trim()
     const telefon = forma.telefon.trim()
-    if (!email || !forma.lozinka || !telefon) {
-      setGreska('Email, telefon i lozinka su obavezni.')
-      return
-    }
+
     if (!ime) {
       setGreska('Unesite ime i prezime.')
+      return
+    }
+    if (telefon.length < 5) {
+      setGreska('Unesite ispravan broj telefona.')
+      return
+    }
+
+    let email = forma.email.trim()
+    if (!googleSession && (!email || !forma.lozinka)) {
+      setGreska('Email, telefon i lozinka su obavezni.')
       return
     }
 
     setLoading(true)
     setGreska('')
 
-    const r = await authPasswordViaApi('signup', email, forma.lozinka, { app_role: 'customer' })
-    if (r.error) {
-      setGreska(formatAuthError(r.error))
-      setLoading(false)
-      return
+    let activeUser: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null
+
+    if (googleSession) {
+      const session = await waitForClientSession()
+      if (!session?.user) {
+        setGreska('Google sesija je istekla. Pokušajte ponovo putem Google prijave.')
+        setLoading(false)
+        return
+      }
+      activeUser = session.user
+      email = (session.user.email || googleSession.email).trim()
+    } else {
+      const r = await authPasswordViaApi('signup', email, forma.lozinka, { app_role: 'customer' })
+      if (r.error) {
+        setGreska(formatAuthError(r.error))
+        setLoading(false)
+        return
+      }
+
+      const signInAgain = await authPasswordViaApi('signin', email, forma.lozinka, {
+        auth_context: 'customer',
+      })
+      if (signInAgain.error) {
+        setGreska(
+          formatAuthError(signInAgain.error) +
+            ' Ako je potrebna potvrda emaila, potvrdi pa se prijavi na „Prijava kupca”.',
+        )
+        setLoading(false)
+        return
+      }
+
+      const session = await waitForClientSession()
+      if (!session) {
+        setGreska('Registracija nije završila sesiju u pregledniku. Pokušaj ponovo ili potvrdi email.')
+        setLoading(false)
+        return
+      }
+
+      const { data: userData } = await supabase.auth.getUser()
+      activeUser = userData.user
     }
 
-    const signInAgain = await authPasswordViaApi('signin', email, forma.lozinka, {
-      auth_context: 'customer',
-    })
-    if (signInAgain.error) {
-      setGreska(
-        formatAuthError(signInAgain.error) +
-          ' Ako je potrebna potvrda emaila, potvrdi pa se prijavi na „Prijava kupca”.',
-      )
-      setLoading(false)
-      return
-    }
-
-    const session = await waitForClientSession()
-    if (!session) {
-      setGreska('Registracija nije završila sesiju u pregledniku. Pokušaj ponovo ili potvrdi email.')
-      setLoading(false)
-      return
-    }
-
-    const { data: userData } = await supabase.auth.getUser()
-    const u = userData.user
+    const u = activeUser
     if (!u?.id) {
       setGreska('Korisnik nije dostupan nakon registracije. Pokušaj ponovo.')
       setLoading(false)
@@ -119,10 +217,23 @@ function KupacRegistracijaForm() {
 
     const slug = parseSalonSlugFromPath(nextPath)
     if (slug) {
-      const { data: salonRow, error: salonErr } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
-      if (!salonErr && salonRow?.id) {
+      let salonIdForLink: string | null = null
+      const pubSalon = await supabase
+        .from('saloni_public' as 'saloni')
+        .select('id')
+        .eq('slug', slug)
+        .maybeSingle()
+      if (!pubSalon.error && pubSalon.data?.id) {
+        salonIdForLink = pubSalon.data.id
+      } else if (pubSalon.error) {
+        const { data: salonRow, error: salonErr } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
+        if (!salonErr && salonRow?.id) {
+          salonIdForLink = salonRow.id
+        }
+      }
+      if (salonIdForLink) {
         const link = await linkKupacNaSalon({
-          salonId: salonRow.id,
+          salonId: salonIdForLink,
           ime,
           telefon,
           email,
@@ -139,7 +250,7 @@ function KupacRegistracijaForm() {
       await supabase.auth.updateUser({ data: { [APP_ROLE_KEY]: 'customer' } })
     }
 
-    router.replace(nextPath)
+    router.replace(buildCustomerNextUrl(nextPath))
     router.refresh()
   }
 
@@ -156,7 +267,7 @@ function KupacRegistracijaForm() {
         animation: 'fadeUp .6s ease',
       }}
     >
-      <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      <div style={{ textAlign: 'center', marginBottom: 28 }}>
         <div
           style={{
             width: 56,
@@ -172,9 +283,45 @@ function KupacRegistracijaForm() {
         >
           ✨
         </div>
-        <h1 style={{ fontSize: 26, fontWeight: 500, color: '#f5f0e8', marginBottom: 8 }}>Registracija kupca</h1>
-        <p style={{ fontSize: 14, color: 'rgba(245,240,232,.45)' }}>Nalog za zakazivanje i praćenje termina</p>
+        <h1 style={{ fontSize: 26, fontWeight: 500, color: '#f5f0e8', marginBottom: 8 }}>
+          {googleSession ? 'Dopuni profil kupca' : 'Registracija kupca'}
+        </h1>
+        <p style={{ fontSize: 14, color: 'rgba(245,240,232,.45)' }}>
+          {googleSession
+            ? 'Još samo ime i broj telefona za zakazivanje termina'
+            : 'Nalog za zakazivanje i praćenje termina'}
+        </p>
       </div>
+
+      {!googleSession ? (
+        <div style={{ marginBottom: 20 }}>
+          <GoogleAuthButton
+            intent="customer"
+            nextPath={nextPath}
+            label="Registruj se sa Google-om"
+            onError={(msg) => setGreska(msg)}
+          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '18px 0 0' }}>
+            <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.1)' }} />
+            <span style={{ fontSize: 12, color: 'rgba(245,240,232,.35)' }}>ili putem emaila</span>
+            <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.1)' }} />
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            background: 'rgba(212,175,55,.08)',
+            border: '0.5px solid rgba(212,175,55,.28)',
+            borderRadius: 12,
+            padding: '12px 14px',
+            marginBottom: 18,
+            fontSize: 13,
+            color: 'rgba(245,240,232,.85)',
+          }}
+        >
+          Povezan Google nalog: <span style={{ color: '#d4af37', fontWeight: 500 }}>{googleSession.email}</span>
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
         <div>
@@ -196,28 +343,32 @@ function KupacRegistracijaForm() {
             style={inputStyle}
           />
         </div>
-        <div>
-          <label style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: 6 }}>EMAIL</label>
-          <input
-            type="email"
-            autoComplete="email"
-            placeholder="vas@email.com"
-            value={forma.email}
-            onChange={(e) => setForma({ ...forma, email: e.target.value })}
-            style={inputStyle}
-          />
-        </div>
-        <div>
-          <label style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: 6 }}>LOZINKA</label>
-          <input
-            type="password"
-            autoComplete="new-password"
-            placeholder="min. 6 znakova"
-            value={forma.lozinka}
-            onChange={(e) => setForma({ ...forma, lozinka: e.target.value })}
-            style={inputStyle}
-          />
-        </div>
+        {!googleSession && (
+          <>
+            <div>
+              <label style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: 6 }}>EMAIL</label>
+              <input
+                type="email"
+                autoComplete="email"
+                placeholder="vas@email.com"
+                value={forma.email}
+                onChange={(e) => setForma({ ...forma, email: e.target.value })}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: 12, color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: 6 }}>LOZINKA</label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="min. 8 znakova (slovo i broj)"
+                value={forma.lozinka}
+                onChange={(e) => setForma({ ...forma, lozinka: e.target.value })}
+                style={inputStyle}
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {greska && (
@@ -255,15 +406,23 @@ function KupacRegistracijaForm() {
           fontFamily: 'sans-serif',
         }}
       >
-        {loading ? 'Registracija…' : 'Kreiraj kupčki nalog'}
+        {loading
+          ? 'Čuvamo podatke…'
+          : googleSession
+            ? nextPath.startsWith('/salon/')
+              ? 'Sačuvaj i zakaži termin →'
+              : 'Sačuvaj i nastavi →'
+            : 'Kreiraj kupčki nalog'}
       </button>
 
-      <p style={{ marginTop: 20, fontSize: 13, color: 'rgba(245,240,232,.4)', textAlign: 'center' }}>
-        Već imate nalog?{' '}
-        <Link href={`/kupac/prijava?next=${encodeURIComponent(nextPath)}`} style={{ color: '#d4af37' }}>
-          Prijavite se
-        </Link>
-      </p>
+      {!googleSession && (
+        <p style={{ marginTop: 20, fontSize: 13, color: 'rgba(245,240,232,.4)', textAlign: 'center' }}>
+          Već imate nalog?{' '}
+          <Link href={`/kupac/prijava?next=${encodeURIComponent(nextPath)}`} style={{ color: '#d4af37' }}>
+            Prijavite se
+          </Link>
+        </p>
+      )}
     </div>
   )
 }

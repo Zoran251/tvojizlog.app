@@ -1,10 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { APP_ROLE_KEY } from '@/lib/user-role'
-import { rateLimitByIp } from '@/lib/rate-limit'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { setAuthCookies } from '@/lib/auth-cookies'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
+import { getBearerToken } from '@/lib/salon-auth'
+import { signSignupProof } from '@/lib/signup-proof'
+import { validatePasswordComplexity } from '@/lib/validation'
 import {
   buildBlockedCustomerMessage,
   fetchLatestAppeal,
@@ -12,33 +16,42 @@ import {
   signAppealToken,
 } from '@/lib/blacklist'
 
+const signinSignupSchema = z.object({
+  action: z.enum(['signin', 'signup']),
+  email: z.string().trim().email('Unesite ispravnu email adresu.').max(200),
+  password: z.string().min(1, 'Lozinka je obavezna.').max(128, 'Lozinka je predugačka.'),
+  app_role: z.string().optional(),
+  auth_context: z.enum(['customer', 'salon']).optional(),
+})
+
+const changePasswordSchema = z.object({
+  action: z.literal('change_password'),
+  current_password: z.string().min(1, 'Unesite trenutnu lozinku.').max(128),
+  new_password: z.string().min(8, 'Nova lozinka mora imati najmanje 8 znakova.').max(128),
+})
+
 /**
- * Prijava / registracija preko servera → preglednik ne mora direktno zvati *.supabase.co
- * (pomaže kod "Failed to fetch", blokatora, pogrešnog NEXT_PUBLIC u bundleu).
+ * Prijava, registracija i bezbjedna promjena lozinke preko servera.
  */
 export async function POST(request: Request) {
   try {
-    const rl = rateLimitByIp(request, 'auth-password', { maxRequests: 10, windowMs: 60_000 })
+    const rl = await rateLimitByIpDistributed(request, 'auth-password', { maxRequests: 10, windowMs: 60_000 })
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Previše zahteva. Pokušajte ponovo za minut.' },
         { status: 429 },
       )
     }
-    const body = await request.json()
-    const action = body.action as string
-    const email = typeof body.email === 'string' ? body.email.trim() : ''
-    const password = typeof body.password === 'string' ? body.password : ''
-    const authContext = body.auth_context === 'customer' ? 'customer' : body.auth_context === 'salon' ? 'salon' : null
 
-    if (!email || !password) {
-      return NextResponse.json({ error: 'Email i lozinka su obavezni.' }, { status: 400 })
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Neispravan format zahteva.' }, { status: 400 })
     }
 
     const { url, anonKey, ok } = getPublicSupabaseEnv()
     if (!ok) {
       return NextResponse.json(
-        { error: 'Server nema Supabase URL i anon ključ (Vercel env: SUPABASE_URL + SUPABASE_ANON_KEY ili NEXT_PUBLIC_*).' },
+        { error: 'Servis autentifikacije nije konfigurisan.' },
         { status: 500 },
       )
     }
@@ -50,10 +63,92 @@ export async function POST(request: Request) {
       },
     })
 
+    // 1) Promjena lozinke uz obaveznu provjeru trenutne lozinke
+    if ((body as { action?: unknown }).action === 'change_password') {
+      const token = getBearerToken(request)
+      if (!token) {
+        return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
+      }
+
+      const parsedChange = changePasswordSchema.safeParse(body)
+      if (!parsedChange.success) {
+        return NextResponse.json(
+          { error: parsedChange.error.issues[0]?.message || 'Neispravni podaci za promjenu lozinke.' },
+          { status: 400 },
+        )
+      }
+
+      const pwErr = validatePasswordComplexity(parsedChange.data.new_password)
+      if (pwErr) {
+        return NextResponse.json({ error: pwErr }, { status: 400 })
+      }
+
+      const { data: userRes, error: userErr } = await supabase.auth.getUser(token)
+      const currentUser = userRes.user
+      if (userErr || !currentUser || !currentUser.email) {
+        return NextResponse.json({ error: 'Sesija je istekla. Prijavite se ponovo.' }, { status: 401 })
+      }
+
+      // Verifikuj trenutnu lozinku prije izmjene
+      const { error: verifyErr } = await supabase.auth.signInWithPassword({
+        email: currentUser.email,
+        password: parsedChange.data.current_password,
+      })
+      if (verifyErr) {
+        return NextResponse.json({ error: 'Trenutna lozinka nije tačna.' }, { status: 403 })
+      }
+
+      const userClient = createClient(url, anonKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      })
+
+      const { error: updErr } = await userClient.auth.updateUser({
+        password: parsedChange.data.new_password,
+      })
+      if (updErr) {
+        return NextResponse.json({ error: 'Promjena lozinke nije uspjela.' }, { status: 400 })
+      }
+
+      // Vrati svježu sesiju kako bi klijent i kolačići ostali sinhronizovani
+      const { data: freshData } = await supabase.auth.signInWithPassword({
+        email: currentUser.email,
+        password: parsedChange.data.new_password,
+      })
+
+      const res = NextResponse.json({
+        ok: true,
+        session: freshData?.session
+          ? {
+              access_token: freshData.session.access_token,
+              refresh_token: freshData.session.refresh_token,
+              expires_in: freshData.session.expires_in,
+              expires_at: freshData.session.expires_at,
+              token_type: freshData.session.token_type,
+            }
+          : null,
+      })
+      if (freshData?.session) {
+        setAuthCookies(res, freshData.session)
+      }
+      return res
+    }
+
+    // 2) Prijava / Registracija
+    const parsed = signinSignupSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Email i lozinka su obavezni.' },
+        { status: 400 },
+      )
+    }
+
+    const { action, email, password, app_role: appRole, auth_context: authContext } = parsed.data
+
     if (action === 'signin') {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 401 })
+        return NextResponse.json({ error: 'Neispravan email ili lozinka.' }, { status: 401 })
       }
 
       if (authContext === 'customer' && data.user?.id) {
@@ -112,7 +207,7 @@ export async function POST(request: Request) {
               token_type: data.session.token_type,
             }
           : null,
-        user: data.user,
+        user: data.user ? { id: data.user.id, email: data.user.email, user_metadata: data.user.user_metadata } : null,
       })
       if (data.session) {
         setAuthCookies(signinResponse, data.session)
@@ -120,37 +215,50 @@ export async function POST(request: Request) {
       return signinResponse
     }
 
-    if (action === 'signup') {
-      const appRole = body.app_role as string | undefined
-      const roleOk = appRole === 'customer'
-
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        ...(roleOk ? { options: { data: { [APP_ROLE_KEY]: appRole } } } : {}),
-      })
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 400 })
-      }
-      const signupResponse = NextResponse.json({
-        session: data.session
-          ? {
-              access_token: data.session.access_token,
-              refresh_token: data.session.refresh_token,
-              expires_in: data.session.expires_in,
-              expires_at: data.session.expires_at,
-              token_type: data.session.token_type,
-            }
-          : null,
-        user: data.user,
-      })
-      if (data.session) {
-        setAuthCookies(signupResponse, data.session)
-      }
-      return signupResponse
+    // action === 'signup'
+    const pwCheck = validatePasswordComplexity(password)
+    if (pwCheck) {
+      return NextResponse.json({ error: pwCheck }, { status: 400 })
     }
 
-    return NextResponse.json({ error: 'Nepoznata akcija (očekuje se signin ili signup).' }, { status: 400 })
+    const roleOk = appRole === 'customer'
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      ...(roleOk ? { options: { data: { [APP_ROLE_KEY]: appRole } } } : {}),
+    })
+    if (error) {
+      return NextResponse.json(
+        { error: 'Registracija nije uspela. Provjerite unijete podatke ili pokušajte prijavu.' },
+        { status: 400 },
+      )
+    }
+
+    const signupProof = data.user?.id
+      ? signSignupProof({
+          uid: data.user.id,
+          email: data.user.email || email,
+          role: roleOk ? 'customer' : 'salon_owner',
+        })
+      : null
+
+    const signupResponse = NextResponse.json({
+      session: data.session
+        ? {
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token,
+            expires_in: data.session.expires_in,
+            expires_at: data.session.expires_at,
+            token_type: data.session.token_type,
+          }
+        : null,
+      user: data.user ? { id: data.user.id, email: data.user.email, user_metadata: data.user.user_metadata } : null,
+      signup_proof: signupProof,
+    })
+    if (data.session) {
+      setAuthCookies(signupResponse, data.session)
+    }
+    return signupResponse
   } catch (e) {
     console.error('[auth/password] unexpected error:', e instanceof Error ? e.message : e)
     return NextResponse.json({ error: 'Greška na serveru.' }, { status: 500 })

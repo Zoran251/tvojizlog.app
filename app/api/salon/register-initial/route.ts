@@ -1,16 +1,33 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
-import { rateLimitByIp } from '@/lib/rate-limit'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken } from '@/lib/salon-auth'
+import { verifySignupProof } from '@/lib/signup-proof'
+import { UUID_REGEX } from '@/lib/validation'
+import { isCustomerMetadata } from '@/lib/user-role'
+
+const registerInitialSchema = z.object({
+  userId: z.string().trim().regex(UUID_REGEX, 'Nevažeći format korisničkog ID-a.'),
+  naziv: z.string().trim().min(2, 'Naziv salona mora imati najmanje 2 znaka.').max(120),
+  email: z.string().trim().email('Neispravna email adresa.').max(200),
+  telefon: z.string().trim().max(40).optional().default(''),
+  grad: z.string().trim().max(80).optional().default(''),
+  tip: z.string().trim().max(60).optional().default(''),
+  referalKod: z.string().trim().max(32).optional(),
+  referal_kod: z.string().trim().max(32).optional(),
+  prihvatioUslove: z.boolean().optional(),
+  signup_proof: z.string().trim().max(1024).optional(),
+})
 
 /**
- * Kreiranje reda u `saloni` kada nakon signUp nema sesije (obavezna potvrda emaila).
- * Zahtijeva SUPABASE_SERVICE_ROLE_KEY na serveru.
- * Zahtijeva da caller dokaže identitet: userId mora postojati u auth.users.
+ * Kreiranje reda u `saloni` nakon registracije vlasnika salona.
+ * Zahtijeva ili važeći Bearer JWT token vlasnika, ili kratkotrajni HMAC `signup_proof` iz /api/auth/password.
  */
 export async function POST(request: Request) {
-  const rl = rateLimitByIp(request, 'salon-register', { maxRequests: 5, windowMs: 60_000 })
+  const rl = await rateLimitByIpDistributed(request, 'salon-register', { maxRequests: 5, windowMs: 60_000 })
   if (!rl.ok) {
     return NextResponse.json(
       { error: 'Previše zahteva. Pokušajte ponovo za minut.' },
@@ -18,7 +35,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_SECRET?.trim() ?? ''
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_SECRET?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || ''
   if (!serviceKey) {
     return NextResponse.json(
       { error: 'Server konfiguracija nepotpuna.' },
@@ -26,7 +43,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const { url, ok } = getPublicSupabaseEnv()
+  const { url, anonKey, ok } = getPublicSupabaseEnv()
   if (!ok) {
     return NextResponse.json({ error: 'Server konfiguracija nepotpuna.' }, { status: 500 })
   }
@@ -36,36 +53,49 @@ export async function POST(request: Request) {
   })
 
   try {
-    const body = await request.json()
-    const userId = typeof body.userId === 'string' ? body.userId : ''
-    const naziv = typeof body.naziv === 'string' ? body.naziv : ''
-    const email = typeof body.email === 'string' ? body.email.trim() : ''
-    const telefon = typeof body.telefon === 'string' ? body.telefon : ''
-    const grad = typeof body.grad === 'string' ? body.grad : ''
-    const tip = typeof body.tip === 'string' ? body.tip : ''
-    const referalKodUnos =
-      typeof body.referalKod === 'string'
-        ? body.referalKod.trim().slice(0, 32)
-        : typeof body.referal_kod === 'string'
-          ? body.referal_kod.trim().slice(0, 32)
-          : ''
-    const prihvatioUslove = body.prihvatioUslove === true
-
-    const uid = typeof userId === 'string' ? userId.trim() : ''
-    if (!uid || !naziv || !email) {
-      return NextResponse.json({ error: 'Nedostaju obavezni podaci.' }, { status: 400 })
+    const rawBody = await request.json().catch(() => null)
+    const parsed = registerInitialSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Nedostaju obavezni podaci.' },
+        { status: 400 },
+      )
     }
 
-    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    if (!uuidRe.test(uid)) {
-      return NextResponse.json({ error: 'Nevažeći format korisničkog ID-a.' }, { status: 400 })
+    const { userId: uid, naziv, email, telefon, grad, tip, prihvatioUslove, signup_proof: signupProof } =
+      parsed.data
+    const referalKodUnos = (parsed.data.referalKod || parsed.data.referal_kod || '').trim().slice(0, 32)
+
+    // Provjera identiteta pozivaoca: Bearer sesija ILI potpisani signup_proof
+    let callerAuthorized = false
+    const bearer = getBearerToken(request)
+    if (bearer) {
+      const anonClient = createClient(url, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+      const { data: callerData, error: callerErr } = await anonClient.auth.getUser(bearer)
+      if (!callerErr && callerData.user && callerData.user.id === uid && !isCustomerMetadata(callerData.user)) {
+        callerAuthorized = true
+      }
     }
 
-    let verifiedUser: { id: string; email?: string } | null = null
-    let lastAuthErr: { message: string } | null = null
+    if (!callerAuthorized && signupProof) {
+      const proof = verifySignupProof(signupProof, uid, email)
+      if (proof && proof.role !== 'customer') {
+        callerAuthorized = true
+      }
+    }
+
+    if (!callerAuthorized) {
+      return NextResponse.json(
+        { error: 'Neovlašćen zahtjev za registraciju salona. Ponovite registraciju.' },
+        { status: 403 },
+      )
+    }
+
+    let verifiedUser: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null
     for (let attempt = 0; attempt < 6; attempt++) {
       const { data, error: authErr } = await admin.auth.admin.getUserById(uid)
-      lastAuthErr = authErr
       if (!authErr && data?.user) {
         verifiedUser = data.user
         break
@@ -73,8 +103,11 @@ export async function POST(request: Request) {
       await new Promise((r) => setTimeout(r, 180 * (attempt + 1)))
     }
     if (!verifiedUser) {
-      console.warn('[register-initial] getUserById failed after retries:', lastAuthErr?.message)
       return NextResponse.json({ error: 'Korisnički nalog nije pronađen.' }, { status: 403 })
+    }
+
+    if (isCustomerMetadata(verifiedUser)) {
+      return NextResponse.json({ error: 'Nalog kupca ne može kreirati salon.' }, { status: 403 })
     }
 
     if (verifiedUser.email && verifiedUser.email.toLowerCase() !== email.toLowerCase()) {
@@ -95,7 +128,7 @@ export async function POST(request: Request) {
       id: uid,
       naziv,
       slug,
-      email,
+      email: email.toLowerCase(),
       telefon,
       grad,
       tip,
@@ -104,8 +137,8 @@ export async function POST(request: Request) {
       boja_sekundarna: '#121212',
       boja_akcent: '#f5e17a',
       boja_font: '#f5f0e8',
-      prihvatio_uslove: prihvatioUslove,
-      uslovi_prihvacen_at: prihvatioUslove ? new Date().toISOString() : null,
+      prihvatio_uslove: prihvatioUslove === true,
+      uslovi_prihvacen_at: prihvatioUslove === true ? new Date().toISOString() : null,
     }
     if (referalKodUnos) {
       insertPayload.referal_kod_prijava = referalKodUnos

@@ -1,28 +1,36 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { z } from 'zod'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
+import { isUuid, UUID_REGEX } from '@/lib/validation'
 
 export const dynamic = 'force-dynamic'
 
-function getAuthToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (!authHeader?.toLowerCase().startsWith('bearer ')) return null
-  const token = authHeader.slice(7).trim()
-  return token || null
-}
+const createReviewSchema = z.object({
+  salon_id: z.string().trim().regex(UUID_REGEX, 'Neispravan salon_id.'),
+  ocjena: z.coerce.number().int().min(1, 'Ocjena mora biti od 1 do 5.').max(5, 'Ocjena mora biti od 1 do 5.'),
+  komentar: z.string().trim().max(1500, 'Komentar može imati najviše 1500 znakova.').nullable().optional(),
+})
 
 export async function GET(request: Request) {
+  const rl = await rateLimitByIpDistributed(request, 'recenzije-get', { maxRequests: 60, windowMs: 60_000 })
+  if (!rl.ok) {
+    return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+  }
+
   const supabase = getServerSupabaseClient()
   if (!supabase) {
     return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
   }
 
   const { searchParams } = new URL(request.url)
-  const salon_id = searchParams.get('salon_id')
+  const salon_id = searchParams.get('salon_id')?.trim() || ''
 
-  if (!salon_id) {
-    return NextResponse.json({ error: 'Nedostaje salon_id' }, { status: 400 })
+  if (!salon_id || !isUuid(salon_id)) {
+    return NextResponse.json({ error: 'Neispravan salon_id.' }, { status: 400 })
   }
 
   const { data, error } = await supabase
@@ -30,6 +38,7 @@ export async function GET(request: Request) {
     .select('*, salon_clients(ime)')
     .eq('salon_id', salon_id)
     .order('created_at', { ascending: false })
+    .limit(200)
 
   if (error) {
     console.error('[recenzije] GET error:', error.message)
@@ -41,12 +50,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const rl = await rateLimitByIpDistributed(request, 'recenzije-post', { maxRequests: 15, windowMs: 60_000 })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+    }
+
     const { url, anonKey, ok: envOk } = getPublicSupabaseEnv()
     if (!envOk) {
       return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
     }
 
-    const authToken = getAuthToken(request)
+    const authToken = getBearerToken(request)
     if (!authToken) {
       return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
     }
@@ -59,21 +73,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nevažeća sesija.' }, { status: 401 })
     }
 
-    const body = await request.json()
-    const { salon_id, ocjena, komentar } = body
-
-    if (!salon_id || !ocjena) {
-      return NextResponse.json({ error: 'Nedostaju obavezni podaci (salon_id, ocjena).' }, { status: 400 })
+    const rawBody = await request.json().catch(() => null)
+    const parsed = createReviewSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Nedostaju obavezni podaci.' },
+        { status: 400 },
+      )
     }
 
-    const ocjenaNum = Number(ocjena)
-    if (!Number.isInteger(ocjenaNum) || ocjenaNum < 1 || ocjenaNum > 5) {
-      return NextResponse.json({ error: 'Ocjena mora biti cijeli broj od 1 do 5.' }, { status: 400 })
-    }
+    const { salon_id, ocjena, komentar } = parsed.data
 
     const supabase = getServerSupabaseClient()
     if (!supabase) {
       return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
+    }
+
+    // Spriječi vlasnika salona da sam sebi piše recenzije ako nije klijent
+    const ownSalonCheck = await resolveOwnedSalon(supabase, userData.user, 'id', salon_id)
+    if (ownSalonCheck.ok && ownSalonCheck.salon.id === salon_id) {
+      return NextResponse.json({ error: 'Vlasnik salona ne može ostaviti recenziju za svoj salon.' }, { status: 403 })
     }
 
     const { data: clientRecord, error: clientErr } = await supabase
@@ -91,7 +110,7 @@ export async function POST(request: Request) {
     if (!clientRecord) {
       return NextResponse.json(
         { error: 'Morate biti povezani sa salonom da biste ostavili recenziju.' },
-        { status: 403 }
+        { status: 403 },
       )
     }
 
@@ -101,10 +120,10 @@ export async function POST(request: Request) {
         {
           salon_id,
           client_id: clientRecord.id,
-          ocjena: ocjenaNum,
-          komentar: typeof komentar === 'string' ? komentar : '',
+          ocjena,
+          komentar: komentar || '',
         },
-        { onConflict: 'client_id, salon_id' }
+        { onConflict: 'client_id, salon_id' },
       )
       .select()
       .maybeSingle()

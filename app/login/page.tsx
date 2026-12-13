@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { authPasswordViaApi } from '@/lib/auth-via-api'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { waitForClientSession } from '@/lib/wait-client-session'
-import { isPlatformAdminEmail } from '@/lib/platform-admin'
+import { GoogleAuthButton } from '@/components/google-auth-button'
 
 export default function Login() {
   const [loading, setLoading] = useState(false)
@@ -31,7 +31,19 @@ export default function Login() {
       setLoading(false)
       return
     }
-    window.location.href = isPlatformAdminEmail(session.user.email) ? '/admin' : '/dashboard'
+    let isAdmin = false
+    try {
+      const meRes = await fetch('/api/admin/me', {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      if (meRes.ok) {
+        const meJson = (await meRes.json()) as { is_admin?: boolean }
+        isAdmin = Boolean(meJson.is_admin)
+      }
+    } catch {
+      // Fallback na dashboard ako provjera admin statusa nije dostupna
+    }
+    window.location.href = isAdmin ? '/admin' : '/dashboard'
   }
 
   return (
@@ -93,15 +105,22 @@ export default function Login() {
               : 'Prijavi se →'}
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '24px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '22px 0' }}>
             <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.08)' }} />
             <span style={{ fontSize: '12px', color: 'rgba(245,240,232,.25)' }}>ili</span>
             <div style={{ flex: 1, height: '0.5px', background: 'rgba(255,255,255,.08)' }} />
           </div>
 
-          <Link href="/registracija" style={{ display: 'block', width: '100%', padding: '14px', borderRadius: '16px', border: '0.5px solid rgba(212,175,55,.2)', color: 'rgba(245,240,232,.6)', fontSize: '14px', textDecoration: 'none', textAlign: 'center' }}>
-            Kreiraj novi salon →
-          </Link>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <GoogleAuthButton
+              intent="salon"
+              label="Nastavi sa Google-om"
+              onError={(msg) => setGreska(msg)}
+            />
+            <Link href="/registracija" style={{ display: 'block', width: '100%', padding: '14px', borderRadius: '16px', border: '0.5px solid rgba(212,175,55,.2)', color: 'rgba(245,240,232,.6)', fontSize: '14px', textDecoration: 'none', textAlign: 'center' }}>
+              Kreiraj novi salon →
+            </Link>
+          </div>
         </div>
       </div>
 

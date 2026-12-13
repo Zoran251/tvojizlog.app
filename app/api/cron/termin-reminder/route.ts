@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
-import { rateLimitByIp } from '@/lib/rate-limit'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { SUPABASE_SERVICE_ROLE_MISSING } from '@/lib/supabase-service-role-hint'
 import { formatDatumVrijemeBelgrad, formatVremeBelgrad } from '@/lib/termin-belgrade-vreme'
 import {
@@ -45,15 +45,10 @@ function verifyCronAuth(request: Request): { ok: true } | { ok: false; status: n
     return { ok: true }
   }
 
-  const requestUrl = new URL(request.url)
   const authHeader = request.headers.get('authorization') || ''
   const bearerToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : ''
-  const keyParam = (requestUrl.searchParams.get('key') || '').trim()
 
-  if (
-    (bearerToken && timingSafeEquals(bearerToken, secret)) ||
-    (keyParam && timingSafeEquals(keyParam, secret))
-  ) {
+  if (bearerToken && timingSafeEquals(bearerToken, secret)) {
     return { ok: true }
   }
 
@@ -163,7 +158,7 @@ async function insertCustomerReminderNotification(
 }
 
 export async function GET(request: Request) {
-  const rl = rateLimitByIp(request, 'cron-termin-reminder', { maxRequests: 120, windowMs: 60_000 })
+  const rl = await rateLimitByIpDistributed(request, 'cron-termin-reminder', { maxRequests: 120, windowMs: 60_000 })
   if (!rl.ok) {
     return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
   }

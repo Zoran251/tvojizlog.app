@@ -28,6 +28,7 @@ export type Database = {
           nedelja_od: string | null
           nedelja_do: string | null
           nedelja_zatvoreno: boolean | null
+          auto_confirm: boolean | null
           logo_url: string | null
           boja_primarna: string | null
           boja_sekundarna: string | null
@@ -59,6 +60,7 @@ export type Database = {
           nedelja_od?: string | null
           nedelja_do?: string | null
           nedelja_zatvoreno?: boolean | null
+          auto_confirm?: boolean | null
           logo_url?: string | null
           boja_primarna?: string | null
           boja_sekundarna?: string | null
@@ -85,6 +87,7 @@ export type Database = {
           aktivan: boolean | null
           created_at: string | null
           slika_url: string | null
+          valuta?: string | null
         }
         Insert: {
           id?: string
@@ -97,6 +100,7 @@ export type Database = {
           aktivan?: boolean | null
           created_at?: string | null
           slika_url?: string | null
+          valuta?: string | null
         }
         Update: Partial<Database['public']['Tables']['usluge']['Insert']>
         Relationships: []
@@ -391,9 +395,115 @@ export type Database = {
         Update: Partial<Database['public']['Tables']['device_tokens']['Insert']>
         Relationships: []
       }
+      salon_slike: {
+        Row: {
+          id: string
+          salon_id: string
+          url: string
+          opis: string | null
+          redoslijed: number | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          salon_id: string
+          url: string
+          opis?: string | null
+          redoslijed?: number | null
+          created_at?: string | null
+        }
+        Update: Partial<Database['public']['Tables']['salon_slike']['Insert']>
+        Relationships: []
+      }
+      salon_clients: {
+        Row: {
+          id: string
+          salon_id: string
+          auth_user_id: string | null
+          ime: string
+          telefon: string
+          email: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          salon_id: string
+          auth_user_id?: string | null
+          ime: string
+          telefon: string
+          email?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database['public']['Tables']['salon_clients']['Insert']>
+        Relationships: []
+      }
+      recenzije: {
+        Row: {
+          id: string
+          salon_id: string
+          client_id: string | null
+          ocjena: number
+          komentar: string | null
+          odgovor: string | null
+          odgovor_created_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          salon_id: string
+          client_id?: string | null
+          ocjena: number
+          komentar?: string | null
+          odgovor?: string | null
+          odgovor_created_at?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database['public']['Tables']['recenzije']['Insert']>
+        Relationships: [
+          {
+            foreignKeyName: 'recenzije_client_id_fkey'
+            columns: ['client_id']
+            isOneToOne: false
+            referencedRelation: 'salon_clients'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
-    Views: Record<string, never>
+    Views: {
+      saloni_public: {
+        Row: {
+          id: string
+          naziv: string
+          slug: string | null
+          telefon: string | null
+          adresa: string | null
+          grad: string | null
+          opis: string | null
+          logo_url: string | null
+          boja_primarna: string | null
+          boja_sekundarna: string | null
+          boja_akcent: string | null
+          boja_font: string | null
+          tip: string | null
+          radno_od: string | null
+          radno_do: string | null
+          radni_dani_od: string | null
+          radni_dani_do: string | null
+          subota_od: string | null
+          subota_do: string | null
+          nedelja_od: string | null
+          nedelja_do: string | null
+          nedelja_zatvoreno: boolean | null
+        }
+        Relationships: []
+      }
+    }
     Functions: {
+      check_salon_slug_available: {
+        Args: { p_slug: string }
+        Returns: boolean
+      }
       salon_dodaj_kupca_u_crnu_listu: {
         Args: { p_telefon: string; p_ime?: string | null }
         Returns: DbJson

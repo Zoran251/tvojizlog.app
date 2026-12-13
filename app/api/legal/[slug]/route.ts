@@ -1,13 +1,19 @@
 import { NextResponse } from 'next/server'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 
 export async function GET(
   request: Request,
-  { params }: { params: Promise<{ slug: string }> }
+  { params }: { params: Promise<{ slug: string }> },
 ) {
+  const rl = await rateLimitByIpDistributed(request, 'legal-get', { maxRequests: 60, windowMs: 60_000 })
+  if (!rl.ok) {
+    return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+  }
+
   const admin = getServerSupabaseClient()
   if (!admin) {
-    return NextResponse.json({ error: 'Supabase env nedostaje.' }, { status: 500 })
+    return NextResponse.json({ error: 'Servis trenutno nije dostupan.' }, { status: 500 })
   }
 
   const { slug } = await params
@@ -23,7 +29,8 @@ export async function GET(
     .maybeSingle()
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 })
+    console.error('[legal] query error:', error.message)
+    return NextResponse.json({ error: 'Učitavanje stranice nije uspelo.' }, { status: 400 })
   }
 
   if (!data) {

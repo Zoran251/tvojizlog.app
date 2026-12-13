@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { supabase } from '@/lib/supabase'
 import type { DashboardStyles, RecenzijaRow } from '../types'
 
 interface RecenzijeTabProps {
@@ -29,9 +30,15 @@ export default function RecenzijeTab({
   const sendOdgovor = async (recenzijaId: string) => {
     if (!recenzijaOdgovorText.trim()) return
     try {
-      const res = await fetch(`/api/recenzije/${recenzijaId}/odgovor`, {
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) throw new Error('Nema aktivne sesije.')
+      const res = await fetch(`/api/recenzije/${recenzijaId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ odgovor: recenzijaOdgovorText.trim() }),
       })
       if (!res.ok) throw new Error('Greška pri slanju odgovora')
@@ -51,7 +58,13 @@ export default function RecenzijeTab({
 
   const deleteRecenzija = async (id: string) => {
     try {
-      const res = await fetch(`/api/recenzije/${id}`, { method: 'DELETE' })
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (!token) throw new Error('Nema aktivne sesije.')
+      const res = await fetch(`/api/recenzije/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
       if (!res.ok) throw new Error('Greška pri brisanju')
       setRecenzije((prev) => prev.filter((r) => r.id !== id))
     } catch (err) {

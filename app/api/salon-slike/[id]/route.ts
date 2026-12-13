@@ -2,22 +2,21 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
+import { isUuid } from '@/lib/validation'
 
 type RouteCtx = { params: Promise<{ id: string }> }
 
-const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function getAuthToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (!authHeader?.toLowerCase().startsWith('bearer ')) return null
-  const token = authHeader.slice(7).trim()
-  return token || null
-}
-
 export async function DELETE(request: Request, context: RouteCtx) {
   try {
-    const slikaId = (await context.params).id
-    if (!slikaId || !uuidRe.test(slikaId)) {
+    const rl = await rateLimitByIpDistributed(request, 'salon-slike-delete', { maxRequests: 30, windowMs: 60_000 })
+    if (!rl.ok) {
+      return NextResponse.json({ error: 'Previše zahtjeva.' }, { status: 429 })
+    }
+
+    const slikaId = (await context.params).id?.trim() || ''
+    if (!slikaId || !isUuid(slikaId)) {
       return NextResponse.json({ error: 'Nevažeći ID slike.' }, { status: 400 })
     }
 
@@ -26,7 +25,7 @@ export async function DELETE(request: Request, context: RouteCtx) {
       return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
     }
 
-    const authToken = getAuthToken(request)
+    const authToken = getBearerToken(request)
     if (!authToken) {
       return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
     }
@@ -59,19 +58,11 @@ export async function DELETE(request: Request, context: RouteCtx) {
       return NextResponse.json({ error: 'Slika nije pronađena.' }, { status: 404 })
     }
 
-    const uid = userData.user.id
-
-    const { data: salonRecord } = await supabase
-      .from('saloni')
-      .select('id')
-      .eq('id', slika.salon_id)
-      .eq('id', uid)
-      .maybeSingle()
-
-    if (!salonRecord) {
+    const owned = await resolveOwnedSalon(supabase, userData.user, 'id', slika.salon_id)
+    if (!owned.ok) {
       return NextResponse.json(
         { error: 'Samo vlasnik salona može brisati slike.' },
-        { status: 403 }
+        { status: 403 },
       )
     }
 

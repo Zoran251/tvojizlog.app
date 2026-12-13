@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
-import { rateLimitByIp } from '@/lib/rate-limit'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { getAppRole } from '@/lib/user-role'
+import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
 import { SUPABASE_PUBLIC_ENV_MISSING } from '@/lib/supabase-service-role-hint'
 import {
   datumKljucBelgrad,
@@ -16,13 +17,6 @@ import { resolveCustomerForTermin, sendPushToAuthUser } from '@/lib/notification
 export const dynamic = 'force-dynamic'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function getAuthToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (!authHeader?.toLowerCase().startsWith('bearer ')) return null
-  const token = authHeader.slice(7).trim()
-  return token || null
-}
 
 function getAnonClient() {
   const { url, anonKey, ok } = getPublicSupabaseEnv()
@@ -118,7 +112,7 @@ function checkSalonWorkingHours(
 }
 
 export async function POST(request: Request) {
-  const rl = rateLimitByIp(request, 'salon-manual-termin', { maxRequests: 60, windowMs: 60_000 })
+  const rl = await rateLimitByIpDistributed(request, 'salon-manual-termin', { maxRequests: 60, windowMs: 60_000 })
   if (!rl.ok) {
     return NextResponse.json({ error: 'Previše zahteva. Pokušajte ponovo za minut.' }, { status: 429 })
   }
@@ -128,7 +122,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: SUPABASE_PUBLIC_ENV_MISSING }, { status: 500 })
   }
 
-  const token = getAuthToken(request)
+  const token = getBearerToken(request)
   if (!token) {
     return NextResponse.json({ error: 'Niste prijavljeni kao salon.' }, { status: 401 })
   }
@@ -171,30 +165,27 @@ export async function POST(request: Request) {
   // Pronađi salon u vlasništvu prijavljenog korisnika (id ili fallback po emailu)
   const salonFields =
     'id, naziv, slug, radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno'
+  const requestedSalonId = typeof body.salon_id === 'string' ? body.salon_id.trim() : undefined
 
-  let { data: salonRow } = await db
-    .from('saloni')
-    .select(salonFields)
-    .eq('id', user.id)
-    .maybeSingle()
+  const owned = await resolveOwnedSalon<{
+    id: string
+    naziv?: string | null
+    slug?: string | null
+    radno_od?: string | null
+    radno_do?: string | null
+    radni_dani_od?: string | null
+    radni_dani_do?: string | null
+    subota_od?: string | null
+    subota_do?: string | null
+    nedelja_od?: string | null
+    nedelja_do?: string | null
+    nedelja_zatvoreno?: boolean | null
+  }>(db, user, salonFields, requestedSalonId || null)
 
-  if (!salonRow && user.email) {
-    const byEmail = await db
-      .from('saloni')
-      .select(salonFields)
-      .eq('email', user.email)
-      .maybeSingle()
-    salonRow = byEmail.data
+  if (!owned.ok) {
+    return NextResponse.json({ error: owned.error }, { status: owned.status })
   }
-
-  if (!salonRow) {
-    return NextResponse.json({ error: 'Salon nije pronađen za vaš nalog.' }, { status: 403 })
-  }
-
-  const requestedSalonId = typeof body.salon_id === 'string' ? body.salon_id.trim() : ''
-  if (requestedSalonId && requestedSalonId !== salonRow.id) {
-    return NextResponse.json({ error: 'Nemate dozvolu za izabrani salon.' }, { status: 403 })
-  }
+  const salonRow = owned.salon
 
   const salonId = salonRow.id
   const imeKlijenta = typeof body.ime_klijenta === 'string' ? body.ime_klijenta.trim() : ''
@@ -369,15 +360,26 @@ export async function POST(request: Request) {
   let matchedClientId: string | null = null
   const targetPhoneNorm = normalizePhoneCompare(telefonKlijenta)
   if (targetPhoneNorm) {
-    const { data: clients } = await db
+    const { data: normClients, error: normErr } = await db
       .from('salon_clients')
       .select('id, telefon')
       .eq('salon_id', salonId)
-      .limit(200)
-    const foundClient = (clients || []).find(
-      (c) => c.telefon && normalizePhoneCompare(c.telefon) === targetPhoneNorm
-    )
-    if (foundClient) matchedClientId = foundClient.id
+      .in('telefon_norm', [targetPhoneNorm, `+${targetPhoneNorm}`])
+      .limit(5)
+
+    if (!normErr && normClients && normClients.length > 0) {
+      matchedClientId = normClients[0].id
+    } else {
+      const { data: clients } = await db
+        .from('salon_clients')
+        .select('id, telefon')
+        .eq('salon_id', salonId)
+        .limit(200)
+      const foundClient = (clients || []).find(
+        (c) => c.telefon && normalizePhoneCompare(c.telefon) === targetPhoneNorm
+      )
+      if (foundClient) matchedClientId = foundClient.id
+    }
   }
 
   const { data: inserted, error: insertErr } = await db
@@ -424,7 +426,7 @@ export async function POST(request: Request) {
     }
     console.error('[salon/termini] insert error:', insertErr?.message)
     return NextResponse.json(
-      { error: insertErr?.message || 'Upis termina nije uspio.' },
+      { error: 'Upis termina nije uspio.' },
       { status: 500 }
     )
   }

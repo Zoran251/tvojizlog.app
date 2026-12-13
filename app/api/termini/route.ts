@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { z } from 'zod'
 import { sendSalonAdminEmail, sendTransactionalEmail } from '@/lib/email/salon-admin-notify'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
+import { rateLimitByIpDistributed } from '@/lib/rate-limit'
+import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
+import { isUuid, UUID_REGEX } from '@/lib/validation'
 import { storageTerminStatus } from '@/lib/termin-status'
 import { sendPushToAuthUser, sendPushToSalonOwner } from '@/lib/notifications/push-dispatch'
 import {
@@ -18,6 +22,17 @@ import {
 import { checkEmployeeShiftAndBreak, parseTimeToMinutes } from '@/lib/zaposleni-schedule'
 
 export const dynamic = 'force-dynamic'
+
+const bookingRequestSchema = z.object({
+  salon_id: z.string().trim().regex(UUID_REGEX, 'Neispravan ID salona.'),
+  usluga_id: z.string().trim().regex(UUID_REGEX, 'Neispravan ID usluge.').nullable().optional().or(z.literal('')),
+  zaposleni_id: z.string().trim().regex(UUID_REGEX, 'Neispravan ID zaposlenog.').nullable().optional().or(z.literal('')),
+  ime_klijenta: z.string().trim().min(2, 'Unesite ime i prezime.').max(120),
+  telefon_klijenta: z.string().trim().min(5, 'Unesite ispravan broj telefona.').max(32),
+  datum_vrijeme: z.string().trim().min(10, 'Neispravan datum i vrijeme.').max(64),
+  napomena: z.string().trim().max(500).nullable().optional(),
+  email: z.string().trim().email('Neispravan format emaila.').max(200).optional().or(z.literal('')),
+})
 
 /** PostgREST / supabase-js ponekad vraća skalar kao string, a ponekad ugnježđeno. */
 function unwrapRpcText(raw: unknown): string | null {
@@ -52,7 +67,7 @@ function classifyTerminPoslovnaGreška(msg: string): 'radno' | 'van_smjene' | 'p
 }
 
 async function pronadjiAlternativneTermine(
-  supabase: any,
+  supabase: SupabaseClient,
   salon_id: string,
   datumStr: string,
   requestedTimeIso: string,
@@ -62,12 +77,22 @@ async function pronadjiAlternativneTermine(
   try {
     const datum = datumStr.split('T')[0]
 
-    const queryResult: any = await supabase
+    const queryResult = await supabase
       .from('saloni')
       .select('radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno')
       .eq('id', salon_id)
       .single()
-    const rawSalon: any = queryResult.data
+    const rawSalon = queryResult.data as {
+      radno_od?: string | null
+      radno_do?: string | null
+      radni_dani_od?: string | null
+      radni_dani_do?: string | null
+      subota_od?: string | null
+      subota_do?: string | null
+      nedelja_od?: string | null
+      nedelja_do?: string | null
+      nedelja_zatvoreno?: boolean | null
+    } | null
 
     if (!rawSalon) return []
 
@@ -104,13 +129,19 @@ async function pronadjiAlternativneTermine(
     let breakDoMin: number | null = null
 
     if (zaposleni_id) {
-      const empRes: any = await supabase
+      const empRes = await supabase
         .from('zaposleni')
         .select('aktivan, smjena_od, smjena_do, pauza_od, pauza_do')
         .eq('id', zaposleni_id)
         .eq('salon_id', salon_id)
         .maybeSingle()
-      const emp: any = !empRes?.error ? empRes?.data : null
+      const emp = (!empRes?.error ? empRes?.data : null) as {
+        aktivan?: boolean
+        smjena_od?: string | null
+        smjena_do?: string | null
+        pauza_od?: string | null
+        pauza_do?: string | null
+      } | null
       if (emp) {
         if (emp.aktivan === false) return []
         const sOd = parseTimeToMinutes(emp.smjena_od)
@@ -133,13 +164,13 @@ async function pronadjiAlternativneTermine(
     // Dohvati trajanje usluge (podrazumijevano 30min)
     let trajanje = 30
     if (usluga_id) {
-      const res2: any = await supabase
+      const res2 = await supabase
         .from('usluge')
         .select('trajanje')
         .eq('id', usluga_id)
         .eq('salon_id', salon_id)
         .maybeSingle()
-      const usluga: any = res2.data
+      const usluga = res2.data as { trajanje?: number | null } | null
       if (usluga?.trajanje) trajanje = Math.max(5, Math.min(480, Number(usluga.trajanje)))
     }
 
@@ -162,7 +193,7 @@ async function pronadjiAlternativneTermine(
       query = query.eq('zaposleni_id', zaposleni_id)
     }
 
-    const { data: appointments }: { data: any[] | null } = await query as any
+    const { data: appointments } = (await query) as { data: Array<{ datum_vrijeme: string }> | null }
 
     const bookedRanges: { start: number; end: number }[] = []
     if (breakOdMin !== null && breakDoMin !== null) {
@@ -200,13 +231,6 @@ async function pronadjiAlternativneTermine(
   } catch {
     return []
   }
-}
-
-function getAuthHeaderToken(request: Request): string | null {
-  const authHeader = request.headers.get('authorization')
-  if (!authHeader?.toLowerCase().startsWith('bearer ')) return null
-  const token = authHeader.slice(7).trim()
-  return token || null
 }
 
 function getAnonSupabaseClient() {
@@ -399,6 +423,14 @@ async function posaljiEmailKorisnikuNakonZakazivanja(params: {
 
 export async function POST(request: Request) {
   try {
+    const rl = await rateLimitByIpDistributed(request, 'termini-post', { maxRequests: 30, windowMs: 60_000 })
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: 'Previše zahteva. Pokušajte ponovo za minut.' },
+        { status: 429 }
+      )
+    }
+
     const anonClient = getAnonSupabaseClient()
     if (!anonClient) {
       return NextResponse.json(
@@ -407,17 +439,29 @@ export async function POST(request: Request) {
       )
     }
 
-    const body = await request.json()
-    const { salon_id, usluga_id, zaposleni_id, ime_klijenta, telefon_klijenta, datum_vrijeme, napomena, email } = body
-
-    if (!salon_id || !ime_klijenta || !telefon_klijenta || !datum_vrijeme) {
-      return NextResponse.json({ error: 'Nedostaju obavezni podaci' }, { status: 400 })
+    const rawBody = await request.json().catch(() => null)
+    const parsed = bookingRequestSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || 'Nedostaju obavezni podaci' },
+        { status: 400 }
+      )
     }
 
-    const imeKlijenta = String(ime_klijenta).trim()
-    const telefonKlijenta = String(telefon_klijenta).trim()
+    const {
+      salon_id,
+      usluga_id: rawUslugaId,
+      zaposleni_id: rawZaposleniId,
+      ime_klijenta: imeKlijenta,
+      telefon_klijenta: telefonKlijenta,
+      datum_vrijeme,
+      napomena,
+      email,
+    } = parsed.data
+    const usluga_id = rawUslugaId || null
+    const zaposleni_id = rawZaposleniId || null
 
-    const authToken = getAuthHeaderToken(request)
+    const authToken = getBearerToken(request)
     if (!authToken) {
       return NextResponse.json(
         { error: 'Za zakazivanje termina morate biti prijavljeni kao kupac.' },
@@ -792,6 +836,11 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
+  const rl = await rateLimitByIpDistributed(request, 'termini-get', { maxRequests: 60, windowMs: 60_000 })
+  if (!rl.ok) {
+    return NextResponse.json({ error: 'Previše zahteva.' }, { status: 429 })
+  }
+
   const supabase = getAnonSupabaseClient()
   if (!supabase) {
     return NextResponse.json(
@@ -802,9 +851,11 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url)
   const statusCheck = searchParams.get('status_check')
-  const salon_id = searchParams.get('salon_id')
+  const salon_id = searchParams.get('salon_id')?.trim() || ''
 
-  if (!salon_id) return NextResponse.json({ error: 'Nedostaje salon_id' }, { status: 400 })
+  if (!salon_id || !isUuid(salon_id)) {
+    return NextResponse.json({ error: 'Neispravan salon_id' }, { status: 400 })
+  }
 
   if (statusCheck === '1') {
     const termin_id_raw = searchParams.get('termin_id')
@@ -812,8 +863,7 @@ export async function GET(request: Request) {
     const telefon = searchParams.get('telefon')
     const datum_vrijeme = searchParams.get('datum_vrijeme')
 
-    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    const termin_id = termin_id_raw && uuidRe.test(termin_id_raw.trim()) ? termin_id_raw.trim() : null
+    const termin_id = termin_id_raw && isUuid(termin_id_raw) ? termin_id_raw.trim() : null
 
     if (!termin_id && (!ime || !telefon || !datum_vrijeme)) {
       return NextResponse.json({ error: 'Nedostaju podaci za proveru statusa termina.' }, { status: 400 })
@@ -860,15 +910,63 @@ export async function GET(request: Request) {
     )
   }
 
-  const { data, error } = await supabase
-    .from('termini')
-    .select('*, usluge(naziv, cijena)')
+  // Zahtijeva autentifikaciju za čitanje termina salona ili vlastitih termina kupca
+  const token = getBearerToken(request)
+  if (!token) {
+    return NextResponse.json({ error: 'Autentifikacija je obavezna.' }, { status: 401 })
+  }
+
+  const { data: userData, error: userErr } = await supabase.auth.getUser(token)
+  if (userErr || !userData.user) {
+    return NextResponse.json({ error: 'Nevažeća sesija.' }, { status: 401 })
+  }
+
+  const userClient = getUserSupabaseClient(token)
+  const srv = getServerSupabaseClient()
+  const db = srv || userClient
+  if (!db) {
+    return NextResponse.json({ error: 'Server nije konfigurisan.' }, { status: 500 })
+  }
+
+  const owned = await resolveOwnedSalon(db, userData.user, 'id', salon_id)
+  if (owned.ok) {
+    const { data, error } = await db
+      .from('termini')
+      .select('*, usluge(naziv, cijena)')
+      .eq('salon_id', salon_id)
+      .order('datum_vrijeme', { ascending: true })
+      .limit(500)
+
+    if (error) {
+      console.error('[termini] GET owner query error:', error.message)
+      return NextResponse.json({ error: 'Učitavanje termina nije uspelo.' }, { status: 500 })
+    }
+    return NextResponse.json({ termini: data || [] })
+  }
+
+  // Kupac može vidjeti isključivo svoje termine za taj salon
+  const { data: clientRow } = await db
+    .from('salon_clients')
+    .select('id')
     .eq('salon_id', salon_id)
+    .eq('auth_user_id', userData.user.id)
+    .maybeSingle()
+
+  if (!clientRow) {
+    return NextResponse.json({ termini: [] })
+  }
+
+  const { data, error } = await db
+    .from('termini')
+    .select('id, salon_id, datum_vrijeme, status, usluga_id, zaposleni_id, napomena, usluge(naziv, cijena)')
+    .eq('salon_id', salon_id)
+    .eq('client_id', clientRow.id)
     .order('datum_vrijeme', { ascending: true })
+    .limit(100)
 
   if (error) {
-    console.error('[termini] GET query error:', error.message)
+    console.error('[termini] GET client query error:', error.message)
     return NextResponse.json({ error: 'Učitavanje termina nije uspelo.' }, { status: 500 })
   }
-  return NextResponse.json({ termini: data })
+  return NextResponse.json({ termini: data || [] })
 }

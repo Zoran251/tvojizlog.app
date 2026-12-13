@@ -5,6 +5,7 @@ import Link from 'next/link'
 export default function Home() {
   const [visible, setVisible] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [promoKod, setPromoKod] = useState('')
   useEffect(() => { setTimeout(() => setVisible(true), 100) }, [])
 
   return (
@@ -100,7 +101,6 @@ export default function Home() {
       {/* CIJENE */}
       <section className="sp" style={{padding:'0 48px 80px',maxWidth:'1200px',margin:'0 auto'}}>
         {(() => {
-          const [promoKod, setPromoKod] = useState('')
           const promoVazi = promoKod.trim().toLowerCase() === 'osnivac10'
           const dozivotnaCijena = promoVazi ? '500' : '1.200'
           return (

@@ -49,17 +49,40 @@ export async function resolveCustomerForTermin(
   }
 
   const targetPhone = normalizePhoneForMatch(termin.telefon_klijenta)
+  const targetPlusPhone = targetPhone ? `+${targetPhone}` : ''
 
   if ((!clientId || !authUserId) && targetPhone.length >= 5) {
-    const { data: salonClients } = await db
+    let matched: {
+      id: string
+      auth_user_id: string | null
+      email: string | null
+      ime: string | null
+      telefon: string | null
+    } | null = null
+
+    const { data: normClients, error: normErr } = await db
       .from('salon_clients')
       .select('id, auth_user_id, email, ime, telefon')
       .eq('salon_id', termin.salon_id)
-      .limit(300)
+      .in('telefon_norm', [targetPhone, targetPlusPhone])
+      .limit(10)
 
-    const matched = (salonClients || []).find(
-      (row) => normalizePhoneForMatch(row.telefon) === targetPhone,
-    )
+    if (!normErr && normClients && normClients.length > 0) {
+      matched =
+        normClients.find((row) => normalizePhoneForMatch(row.telefon) === targetPhone) ||
+        normClients[0]
+    } else {
+      const { data: salonClients } = await db
+        .from('salon_clients')
+        .select('id, auth_user_id, email, ime, telefon')
+        .eq('salon_id', termin.salon_id)
+        .limit(300)
+
+      matched =
+        (salonClients || []).find(
+          (row) => normalizePhoneForMatch(row.telefon) === targetPhone,
+        ) || null
+    }
 
     if (matched) {
       if (!clientId) clientId = matched.id
@@ -71,15 +94,31 @@ export async function resolveCustomerForTermin(
 
   // Fallback ako kupac ima nalog povezan sa istim brojem u drugom salonu (samo za auth_user_id radi push isporuke)
   if (!authUserId && targetPhone.length >= 7) {
-    const { data: linkedClients } = await db
+    let matchedAny: { auth_user_id: string | null; telefon: string | null; email: string | null } | null = null
+
+    const { data: indexedLinked, error: idxErr } = await db
       .from('salon_clients')
       .select('auth_user_id, telefon, email')
       .not('auth_user_id', 'is', null)
-      .limit(400)
+      .in('telefon_norm', [targetPhone, targetPlusPhone])
+      .limit(10)
 
-    const matchedAny = (linkedClients || []).find(
-      (row) => normalizePhoneForMatch(row.telefon) === targetPhone,
-    )
+    if (!idxErr && indexedLinked && indexedLinked.length > 0) {
+      matchedAny =
+        indexedLinked.find((row) => normalizePhoneForMatch(row.telefon) === targetPhone) ||
+        indexedLinked[0]
+    } else {
+      const { data: linkedClients } = await db
+        .from('salon_clients')
+        .select('auth_user_id, telefon, email')
+        .not('auth_user_id', 'is', null)
+        .limit(400)
+
+      matchedAny =
+        (linkedClients || []).find(
+          (row) => normalizePhoneForMatch(row.telefon) === targetPhone,
+        ) || null
+    }
 
     if (matchedAny?.auth_user_id) {
       authUserId = String(matchedAny.auth_user_id)
