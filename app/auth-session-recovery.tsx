@@ -38,10 +38,15 @@ export function AuthSessionRecovery() {
       void registrujPush()
     }
 
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error && isInvalidRefreshTokenError(error.message)) clearLocalAuth()
-      if (data.session?.user) pokreniRegistraciju()
-    })
+    const isAuthCallback =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/auth/callback')
+
+    if (!isAuthCallback) {
+      void supabase.auth.getSession().then(({ data, error }) => {
+        if (error && isInvalidRefreshTokenError(error.message)) clearLocalAuth()
+        if (data.session?.user) pokreniRegistraciju()
+      })
+    }
 
     const {
       data: { subscription },
@@ -50,7 +55,7 @@ export function AuthSessionRecovery() {
         registrovan.current = false
         return
       }
-      if ((event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') && !session) {
+      if (event === 'TOKEN_REFRESHED' && !session && !isAuthCallback) {
         clearLocalAuth()
       }
       if (session?.user) pokreniRegistraciju()

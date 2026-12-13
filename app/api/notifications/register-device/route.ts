@@ -6,7 +6,6 @@ import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabas
 import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
 import { UUID_REGEX } from '@/lib/validation'
-import { getAppRole } from '@/lib/user-role'
 
 const registerDeviceSchema = z.object({
   endpoint: z
@@ -55,11 +54,9 @@ export async function POST(request: Request) {
     const db = hasServiceRoleKey() ? getServerSupabaseClient() || userClient : userClient
 
     let verifiedSalonId: string | null = null
-    if (getAppRole(user) !== 'customer') {
-      const owned = await resolveOwnedSalon(db, user, 'id', requestedSalonId || null)
-      if (owned.ok) {
-        verifiedSalonId = owned.salon.id
-      }
+    const owned = await resolveOwnedSalon(db, user, 'id', requestedSalonId || null)
+    if (owned.ok) {
+      verifiedSalonId = owned.salon.id
     }
 
     const { data: existing } = await db

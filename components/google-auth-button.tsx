@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getSafeNextPath } from '@/lib/safe-next-path'
+import { getPublicSiteBase } from '@/lib/public-site-url'
 
 export type GoogleAuthIntent = 'salon' | 'customer'
 
@@ -65,7 +66,9 @@ export function GoogleAuthButton({
     onBeforeRedirect?.()
 
     try {
-      const origin = window.location.origin
+      const host = window.location.hostname.toLowerCase()
+      const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1'
+      const origin = isLocal ? window.location.origin : getPublicSiteBase()
       const cbUrl = new URL('/auth/callback', origin)
       cbUrl.searchParams.set('intent', intent)
 

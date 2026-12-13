@@ -9,7 +9,6 @@ import { formatAuthError } from '@/lib/format-auth-error'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
 import { buildSalonPublicUrl, CANONICAL_SITE_URL, getPublicSiteBase } from '@/lib/public-site-url'
 import { waitForClientSession } from '@/lib/wait-client-session'
-import { isCustomerMetadata } from '@/lib/user-role'
 import { GoogleAuthButton } from '@/components/google-auth-button'
 import { BrandLogo } from '@/components/brand-logo'
 
@@ -65,12 +64,13 @@ function RegistracijaForm() {
     prihvatioUslove: false,
   })
 
+  const [alreadyHasSalonEmail, setAlreadyHasSalonEmail] = useState('')
+
   useEffect(() => {
-    if (!googleParam) return
     let cancelled = false
 
-    const hydrateGoogleSession = async () => {
-      const session = await waitForClientSession(10, 80)
+    const hydrateActiveSession = async () => {
+      const session = googleParam ? await waitForClientSession(10, 80) : (await supabase.auth.getSession()).data.session
       if (cancelled || !session?.user) return
 
       const { data: existingSalon } = await supabase
@@ -81,28 +81,34 @@ function RegistracijaForm() {
 
       if (cancelled) return
       if (existingSalon) {
-        window.location.href = '/dashboard'
+        if (googleParam) {
+          window.location.href = '/dashboard'
+          return
+        }
+        setAlreadyHasSalonEmail((session.user.email || '').trim())
         return
       }
 
-      if (isCustomerMetadata(session.user)) {
-        setGreska('Ovaj Google nalog je već registrovan kao nalog kupca. Za kreiranje salona koristite drugi nalog.')
-        return
-      }
-
-      const googleEmail = (session.user.email || '').trim()
-      setGoogleSession({ userId: session.user.id, email: googleEmail })
+      const activeEmail = (session.user.email || '').trim()
+      setGoogleSession({ userId: session.user.id, email: activeEmail })
       setForma((prev) => ({
         ...prev,
-        email: prev.email || googleEmail,
+        email: prev.email || activeEmail,
       }))
     }
 
-    void hydrateGoogleSession()
+    void hydrateActiveSession()
     return () => {
       cancelled = true
     }
   }, [googleParam])
+
+  const handleUseAnotherAccount = async () => {
+    await supabase.auth.signOut({ scope: 'local' })
+    setGoogleSession(null)
+    setAlreadyHasSalonEmail('')
+    setForma((prev) => ({ ...prev, email: '', lozinka: '' }))
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value
@@ -401,6 +407,24 @@ function RegistracijaForm() {
                 <h1 style={{ fontSize: '26px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>Koje usluge pružaš?</h1>
                 <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.4)', lineHeight: 1.6 }}>Možeš izabrati više opcija (npr. frizerski salon, kozmetički salon, grumer, veterinar).</p>
               </div>
+              {alreadyHasSalonEmail && !googleSession && (
+                <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.28)', borderRadius: '12px', padding: '12px 14px', marginBottom: '18px', fontSize: '13px', color: 'rgba(245,240,232,.85)', lineHeight: 1.5 }}>
+                  Već imaš kreiran salon sa nalogom <span style={{ color: '#d4af37', fontWeight: 600 }}>{alreadyHasSalonEmail}</span>.{' '}
+                  <Link href="/dashboard" style={{ color: '#d4af37', textDecoration: 'underline' }}>Otvori dashboard</Link>{' '}
+                  ili{' '}
+                  <button type="button" onClick={() => void handleUseAnotherAccount()} style={{ background: 'none', border: 'none', color: '#d4af37', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', padding: 0 }}>
+                    registruj drugi nalog
+                  </button>.
+                </div>
+              )}
+              {googleSession && (
+                <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.28)', borderRadius: '12px', padding: '12px 14px', marginBottom: '18px', fontSize: '13px', color: 'rgba(245,240,232,.85)', lineHeight: 1.5 }}>
+                  ✓ Povezan nalog: <span style={{ color: '#d4af37', fontWeight: 600 }}>{googleSession.email}</span>. Izaberi djelatnosti i nastavi na detalje salona.{' '}
+                  <button type="button" onClick={() => void handleUseAnotherAccount()} style={{ background: 'none', border: 'none', color: 'rgba(245,240,232,.65)', textDecoration: 'underline', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
+                    Koristi drugi email
+                  </button>
+                </div>
+              )}
               <div role="group" aria-label="Tipovi salona" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '28px' }}>
                 {tipovi.map(t => (
                   <button

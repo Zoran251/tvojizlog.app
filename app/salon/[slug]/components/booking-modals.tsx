@@ -1,8 +1,183 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect } from 'react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { GoogleAuthButton } from '@/components/google-auth-button'
 import type { RecenzijaItem, Usluga } from '../types'
+
+interface BookingAuthChoiceModalProps {
+  slug: string
+  salonNaziv: string
+  gold: string
+  goldBorder: string
+  onContinueAsGuest: () => void
+  onGoogleError: (msg: string) => void
+  onClose: () => void
+}
+
+export function BookingAuthChoiceModal({
+  slug,
+  salonNaziv,
+  gold,
+  goldBorder,
+  onContinueAsGuest,
+  onGoogleError,
+  onClose,
+}: BookingAuthChoiceModalProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const nextWithBooking = encodeURIComponent(`/salon/${slug}?zakazi=1`)
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="booking-auth-choice-title"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 210,
+        background: 'rgba(0,0,0,.76)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: 440,
+          width: '100%',
+          background: '#141414',
+          border: `0.5px solid ${goldBorder}`,
+          borderRadius: 18,
+          padding: '24px 22px 20px',
+          boxShadow: '0 24px 70px rgba(0,0,0,.7)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 8 }}>
+          <h2
+            id="booking-auth-choice-title"
+            style={{ fontSize: '19px', fontWeight: 600, color: '#f5f0e8', lineHeight: 1.25 }}
+          >
+            Rezervacija termina
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Zatvori"
+            style={{
+              background: 'transparent',
+              border: '0.5px solid rgba(245,240,232,.18)',
+              color: 'rgba(245,240,232,.65)',
+              borderRadius: 8,
+              minWidth: 34,
+              minHeight: 34,
+              fontSize: 14,
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.6)', lineHeight: 1.55, marginBottom: '18px' }}>
+          Prijavite se ili kreirajte nalog kupca za praćenje termina u salonu {salonNaziv}, automatska obavještenja i program lojalnosti — ili zakažite odmah kao gost.
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <GoogleAuthButton
+            intent="customer"
+            nextPath={`/salon/${slug}?zakazi=1`}
+            variant="compact"
+            label="Nastavi sa Google-om"
+            onBeforeRedirect={onClose}
+            onError={onGoogleError}
+          />
+
+          <Link
+            href={`/kupac/registracija?next=${nextWithBooking}`}
+            onClick={onClose}
+            style={{
+              textAlign: 'center',
+              background: `linear-gradient(135deg,${gold},#b8960c)`,
+              color: '#0a0a0a',
+              padding: '12px 16px',
+              minHeight: 44,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 11,
+              fontWeight: 600,
+              fontSize: 14,
+              textDecoration: 'none',
+            }}
+          >
+            Kreiraj nalog kupca
+          </Link>
+
+          <Link
+            href={`/kupac/prijava?next=${nextWithBooking}`}
+            onClick={onClose}
+            style={{
+              textAlign: 'center',
+              background: 'transparent',
+              color: gold,
+              border: `0.5px solid ${goldBorder}`,
+              padding: '11px 16px',
+              minHeight: 44,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 11,
+              fontWeight: 600,
+              fontSize: 14,
+              textDecoration: 'none',
+            }}
+          >
+            Već imaš nalog? Prijavi se
+          </Link>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '16px 0' }}>
+          <div style={{ flex: 1, height: '0.5px', background: 'rgba(245,240,232,.12)' }} />
+          <span style={{ fontSize: 11, color: 'rgba(245,240,232,.4)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>ili</span>
+          <div style={{ flex: 1, height: '0.5px', background: 'rgba(245,240,232,.12)' }} />
+        </div>
+
+        <button
+          type="button"
+          onClick={onContinueAsGuest}
+          style={{
+            width: '100%',
+            minHeight: 46,
+            padding: '12px 16px',
+            background: 'rgba(255,255,255,.05)',
+            color: '#f5f0e8',
+            border: '0.5px solid rgba(245,240,232,.22)',
+            borderRadius: 11,
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          Nastavi kao gost →
+        </button>
+      </div>
+    </div>
+  )
+}
 
 interface BookingPickerModalProps {
   gold: string

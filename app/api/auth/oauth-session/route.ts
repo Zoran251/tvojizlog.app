@@ -150,13 +150,9 @@ export async function POST(request: Request) {
       }
     }
 
-    let roleConflict: 'customer_account' | null = null
-    if (intent === 'salon' && !salonRow && !isAdmin) {
-      if (currentRole === 'customer' || hasCustomerProfile) {
-        roleConflict = 'customer_account'
-      } else if (currentRole === null) {
-        await userClient.auth.updateUser({ data: { [APP_ROLE_KEY]: 'salon_owner' } }).catch(() => null)
-      }
+    const roleConflict: 'customer_account' | null = null
+    if (intent === 'salon' && !salonRow && !isAdmin && currentRole === null) {
+      await userClient.auth.updateUser({ data: { [APP_ROLE_KEY]: 'salon_owner' } }).catch(() => null)
     }
 
     const meta = (user.user_metadata || {}) as Record<string, unknown>

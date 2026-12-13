@@ -6,7 +6,6 @@ import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
 import { isUuid } from '@/lib/validation'
 import { SUPABASE_PUBLIC_ENV_MISSING } from '@/lib/supabase-service-role-hint'
-import { getAppRole } from '@/lib/user-role'
 import { formatDatumVrijemeBelgrad } from '@/lib/termin-belgrade-vreme'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
 import { resolveCustomerForTermin, sendPushToAuthUser } from '@/lib/notifications/push-dispatch'
@@ -54,9 +53,6 @@ export async function POST(request: Request) {
   const user = userData.user
   if (userErr || !user) {
     return NextResponse.json({ error: 'Nevažeća sesija.' }, { status: 401 })
-  }
-  if (getAppRole(user) === 'customer') {
-    return NextResponse.json({ error: 'Samo nalog salona može poslati ovo obavještenje.' }, { status: 403 })
   }
 
   let body: { termin_id?: string }

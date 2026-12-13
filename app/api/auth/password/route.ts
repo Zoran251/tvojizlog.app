@@ -227,6 +227,51 @@ export async function POST(request: Request) {
       password,
       ...(roleOk ? { options: { data: { [APP_ROLE_KEY]: appRole } } } : {}),
     })
+
+    const alreadyRegistered =
+      Boolean(error && /already\s*(registered|exists)|user_already_exists/i.test(error.message)) ||
+      (!error && Array.isArray(data?.user?.identities) && data.user.identities.length === 0)
+
+    if (alreadyRegistered) {
+      const { data: existingLogin, error: existingErr } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
+      if (existingErr || !existingLogin.user || !existingLogin.session) {
+        return NextResponse.json(
+          {
+            error:
+              'Nalog sa ovom email adresom već postoji. Ako već imate nalog kupca ili salona, unesite svoju postojeću lozinku ili se nastavite sa Google-om.',
+          },
+          { status: 400 },
+        )
+      }
+
+      const signupProof = signSignupProof({
+        uid: existingLogin.user.id,
+        email: existingLogin.user.email || email,
+        role: roleOk ? 'customer' : 'salon_owner',
+      })
+
+      const reuseResponse = NextResponse.json({
+        session: {
+          access_token: existingLogin.session.access_token,
+          refresh_token: existingLogin.session.refresh_token,
+          expires_in: existingLogin.session.expires_in,
+          expires_at: existingLogin.session.expires_at,
+          token_type: existingLogin.session.token_type,
+        },
+        user: {
+          id: existingLogin.user.id,
+          email: existingLogin.user.email,
+          user_metadata: existingLogin.user.user_metadata,
+        },
+        signup_proof: signupProof,
+      })
+      setAuthCookies(reuseResponse, existingLogin.session)
+      return reuseResponse
+    }
+
     if (error) {
       return NextResponse.json(
         { error: 'Registracija nije uspjela. Provjerite unijete podatke ili pokušajte prijavu.' },

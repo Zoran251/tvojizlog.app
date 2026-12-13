@@ -5,7 +5,6 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
-import { getAppRole } from '@/lib/user-role'
 import { isTerminOtkazan, isTerminPotvrdjen, storageTerminStatus } from '@/lib/termin-status'
 import {
   datumKljucBelgrad,
@@ -37,6 +36,11 @@ const ClientProfileView = dynamic(() => import('./components/client-profile-view
     </div>
   ),
 })
+
+const BookingAuthChoiceModal = dynamic(
+  () => import('./components/booking-modals').then((m) => m.BookingAuthChoiceModal),
+  { ssr: false }
+)
 
 const BookingPickerModal = dynamic(
   () => import('./components/booking-modals').then((m) => m.BookingPickerModal),
@@ -148,7 +152,9 @@ export default function SalonLandingClient({
   const [clientSummary, setClientSummary] = useState<ClientSummary | null>(null)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [clientMeError, setClientMeError] = useState('')
-  const [forma, setForma] = useState({ ime: '', telefon: '', datum: '', vrijeme: '', zaposleni_id: '', napomena: '' })
+  const [forma, setForma] = useState({ ime: '', telefon: '', email: '', datum: '', vrijeme: '', zaposleni_id: '', napomena: '' })
+  const [bookingChoiceOpen, setBookingChoiceOpen] = useState(false)
+  const [guestBookingMode, setGuestBookingMode] = useState(false)
   const [pushSubscribed, setPushSubscribed] = useState(false)
   const [pushBannerFeedback, setPushBannerFeedback] = useState<{ ok: boolean; text: string } | null>(null)
   const [zauzetiTermini, setZauzetiTermini] = useState<string[]>([])
@@ -202,6 +208,7 @@ export default function SalonLandingClient({
   const zakaziAutoOpenedRef = useRef(false)
   const uslugeAnchorRef = useRef<HTMLDivElement | null>(null)
   const formaZakazivanjeRef = useRef<HTMLDivElement | null>(null)
+  const uspjehRef = useRef<HTMLDivElement | null>(null)
   const podaciAnchorRef = useRef<HTMLDivElement | null>(null)
   const kupacMenuRef = useRef<HTMLDivElement | null>(null)
   const [kupacMenuOpen, setKupacMenuOpen] = useState(false)
@@ -252,14 +259,7 @@ export default function SalonLandingClient({
     return () => mq.removeEventListener('change', update)
   }, [])
 
-  const otvoriZakazivanjePicker = useCallback(() => {
-    if (klijentUlogovan && clientSummary?.booking_blocked) {
-      setInAppToast({
-        title: 'Zakazivanje nije dostupno',
-        body: 'Vaš nalog je na crnoj listi.',
-      })
-      return
-    }
+  const nastaviDoPickeraIliForme = useCallback(() => {
     setActiveView('booking')
     setMobileMenuOpen(false)
     setKupacMenuOpen(false)
@@ -270,14 +270,39 @@ export default function SalonLandingClient({
       setShowForma(true)
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
-          uslugeAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          formaZakazivanjeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         })
       })
       return
     }
     setBookingPickerKategorija(uslugeKategorije[0] ?? 'Ostalo')
     setBookingPickerOpen(true)
-  }, [usluge.length, uslugeKategorije, klijentUlogovan, clientSummary?.booking_blocked])
+  }, [usluge.length, uslugeKategorije])
+
+  const otvoriZakazivanjePicker = useCallback(() => {
+    if (klijentUlogovan && clientSummary?.booking_blocked) {
+      setInAppToast({
+        title: 'Zakazivanje nije dostupno',
+        body: 'Vaš nalog je na crnoj listi.',
+      })
+      return
+    }
+    if (!klijentUlogovan && !guestBookingMode) {
+      setActiveView('booking')
+      setMobileMenuOpen(false)
+      setKupacMenuOpen(false)
+      setNotifPanelOpen(false)
+      setBookingChoiceOpen(true)
+      return
+    }
+    nastaviDoPickeraIliForme()
+  }, [klijentUlogovan, clientSummary?.booking_blocked, guestBookingMode, nastaviDoPickeraIliForme])
+
+  const nastaviKaoGost = useCallback(() => {
+    setGuestBookingMode(true)
+    setBookingChoiceOpen(false)
+    nastaviDoPickeraIliForme()
+  }, [nastaviDoPickeraIliForme])
 
   // Slideshow auto-advance
   useEffect(() => {
@@ -333,16 +358,9 @@ export default function SalonLandingClient({
         setKlijentUlogovan(false)
         return
       }
-      const role = getAppRole(user)
-      if (role === 'salon_owner') {
-        setKlijentUlogovan(false)
-        return
-      }
-      if (role === 'customer') {
-        setKlijentUlogovan(true)
-        return
-      }
-      setKlijentUlogovan(user.id !== salon.id)
+      setKlijentUlogovan(true)
+      setGuestBookingMode(false)
+      setBookingChoiceOpen(false)
     }
 
     const hydrateSession = async () => {
@@ -852,7 +870,9 @@ export default function SalonLandingClient({
       const datumVrijeme =
         naivniBelgradDatumVremeUUtcIso(`${forma.datum}T${forma.vrijeme}:00`) ?? `${forma.datum}T${forma.vrijeme}:00`
       const emailZaTermin =
-        klijentUlogovan && clientSummary?.client?.email ? String(clientSummary.client.email).trim() : undefined
+        klijentUlogovan && clientSummary?.client?.email
+          ? String(clientSummary.client.email).trim()
+          : forma.email.trim() || undefined
 
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (klijentUlogovan) {
@@ -900,9 +920,15 @@ export default function SalonLandingClient({
       window.setTimeout(() => void provjeriStatusTermina(), 4000)
       setUspjeh(true)
       setShowForma(false)
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          uspjehRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        })
+      })
       setForma({
         ime: '',
         telefon: '',
+        email: '',
         datum: '',
         vrijeme: '',
         zaposleni_id: aktivniZaposleni.length === 1 ? aktivniZaposleni[0].id : '',
@@ -921,6 +947,7 @@ export default function SalonLandingClient({
       fetch('/api/auth/signout', { method: 'POST' }),
     ])
     setKlijentUlogovan(false)
+    setGuestBookingMode(false)
     setClientSummary(null)
     setProfilUredi(false)
     setKupacMenuOpen(false)
@@ -1272,7 +1299,7 @@ export default function SalonLandingClient({
       )}
 
       {activeView === 'booking' && uspjeh && (
-        <div style={{ background: 'rgba(50,200,100,.1)', border: '0.5px solid rgba(50,200,100,.3)', borderRadius: '16px', padding: '20px', margin: '32px 0', textAlign: 'center', animation: 'fadeUp .4s ease' }}>
+        <div ref={uspjehRef} style={{ background: 'rgba(50,200,100,.1)', border: '0.5px solid rgba(50,200,100,.3)', borderRadius: '16px', padding: '20px', margin: '32px 0', textAlign: 'center', animation: 'fadeUp .4s ease', scrollMarginTop: 88 }}>
           <div style={{ fontSize: '32px', marginBottom: '8px' }}>🎉</div>
           <div style={{ fontSize: '16px', fontWeight: 500, color: '#4caf81', marginBottom: '4px' }}>Termin je zakazan!</div>
           <div style={{ fontSize: '13px', color: 'rgba(245,240,232,.5)' }}>Salon će vas kontaktirati za potvrdu.</div>
@@ -1325,6 +1352,19 @@ export default function SalonLandingClient({
           {pushSubscribed && pushBannerFeedback && (
             <div style={{ marginTop: '10px', fontSize: '12px', color: '#7ddf9a' }}>
               {pushBannerFeedback.text}
+            </div>
+          )}
+          {!klijentUlogovan && (
+            <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '0.5px solid rgba(50,200,100,.2)' }}>
+              <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.6)', marginBottom: '8px' }}>
+                Želite li da pratite status termina, dobijate obavještenja i skupljate pečate lojalnosti?
+              </div>
+              <Link
+                href={`/kupac/registracija?next=${kupacReturnEnc}`}
+                style={{ fontSize: '12px', fontWeight: 600, color: gold, textDecoration: 'none' }}
+              >
+                Kreiraj nalog kupca →
+              </Link>
             </div>
           )}
         </div>
@@ -1421,10 +1461,30 @@ export default function SalonLandingClient({
           <h3 style={{ fontSize: '18px', fontWeight: 500, color: '#f5f0e8', marginBottom: '6px' }}>
             Zakaži termin {odabranaUsluga ? `— ${odabranaUsluga.naziv}` : ''}
           </h3>
-          <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.4)', marginBottom: '24px' }}>
-            {klijentUlogovan && clientSummary?.client
-              ? 'Ime i telefon su preuzeti iz vašeg profila za ovaj salon.'
-              : 'Prijavite se kao kupac da biste zakazali termin.'}
+          <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.55)', marginBottom: '22px', lineHeight: 1.55 }}>
+            {klijentUlogovan && clientSummary?.client ? (
+              'Ime i telefon su preuzeti iz vašeg profila za ovaj salon.'
+            ) : (
+              <>
+                Zakazujete kao gost — unesite vaše podatke i izaberite termin.{' '}
+                <button
+                  type="button"
+                  onClick={() => setBookingChoiceOpen(true)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: gold,
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Prijavite se ili kreirajte nalog
+                </button>
+              </>
+            )}
           </p>
           <div className="forma-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
             {usluge.length > 0 && (
@@ -1460,6 +1520,9 @@ export default function SalonLandingClient({
             {[
               { label: 'IME I PREZIME *', key: 'ime', placeholder: 'Ana Marković', type: 'text' },
               { label: 'TELEFON *', key: 'telefon', placeholder: '+381 60 000 000', type: 'tel' },
+              ...(!klijentUlogovan
+                ? [{ label: 'EMAIL (OPCIONO, ZA POTVRDU)', key: 'email', placeholder: 'ana@email.com', type: 'email' }]
+                : []),
               { label: 'DATUM *', key: 'datum', placeholder: '', type: 'date' },
             ].map((f) => (
               <div key={f.key}>
@@ -1940,7 +2003,7 @@ export default function SalonLandingClient({
                     {!klijentUlogovan ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         <p style={{ fontSize: 12, color: 'rgba(245,240,232,.65)', lineHeight: 1.5 }}>
-                          Za zakazivanje termina potrebno je da se prijavite ili registrujete kao kupac.
+                          Prijavite se ili registrujte kao kupac za praćenje termina, obavještenja i program lojalnosti.
                         </p>
                         <GoogleAuthButton
                           intent="customer"
@@ -2310,61 +2373,40 @@ export default function SalonLandingClient({
             <span key={hours}>🕐 {hours}</span>
           ))}
         </div>
+
+        <div style={{ marginTop: '28px', display: 'flex', justifyContent: 'center' }}>
+          <button
+            type="button"
+            disabled={Boolean(klijentUlogovan && clientSummary?.booking_blocked)}
+            onClick={() => otvoriZakazivanjePicker()}
+            style={{
+              background:
+                klijentUlogovan && clientSummary?.booking_blocked
+                  ? 'rgba(245,240,232,.12)'
+                  : `linear-gradient(135deg,${gold},#b8960c)`,
+              color: klijentUlogovan && clientSummary?.booking_blocked ? 'rgba(245,240,232,.35)' : '#0a0a0a',
+              border: 'none',
+              padding: '15px 34px',
+              minHeight: 48,
+              borderRadius: '28px',
+              fontWeight: 700,
+              fontSize: '15px',
+              letterSpacing: '0.01em',
+              cursor: klijentUlogovan && clientSummary?.booking_blocked ? 'not-allowed' : 'pointer',
+              fontFamily: 'sans-serif',
+              boxShadow:
+                klijentUlogovan && clientSummary?.booking_blocked
+                  ? 'none'
+                  : `0 10px 28px ${hexToRgba(gold, 0.25)}`,
+            }}
+          >
+            Rezerviši termin →
+          </button>
+        </div>
       </div>
 
       <div className="content-pad" style={{ maxWidth: '900px', margin: '0 auto', padding: '0 48px 60px' }}>
-        {recenzije.length > 0 && (
-          <div style={{ marginTop: '32px', marginBottom: '32px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 500, color: '#f5f0e8', marginBottom: '16px' }}>
-              ⭐ Recenzije <span style={{ fontSize: '14px', color: 'rgba(245,240,232,.35)', fontWeight: 400 }}>({prosjecnaOcjena} · {recenzije.length})</span>
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {recenzije.slice(0, 5).map((r) => (
-                <div key={r.id} style={{ background: 'rgba(255,255,255,.03)', border: '0.5px solid rgba(255,255,255,.06)', borderRadius: '12px', padding: '14px 16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <div style={{ fontSize: '15px', color: gold, letterSpacing: '2px' }}>
-                      {Array.from({ length: 5 }, (_, i) => (i < r.ocjena ? '★' : '☆')).join('')}
-                    </div>
-                    <div style={{ fontSize: '11px', color: 'rgba(245,240,232,.3)' }}>
-                      {r.salon_clients?.ime || 'Kupac'} · {new Date(r.created_at).toLocaleDateString('sr')}
-                    </div>
-                  </div>
-                  {r.komentar && <div style={{ fontSize: '13px', color: 'rgba(245,240,232,.7)', marginTop: '8px', lineHeight: 1.5 }}>{r.komentar}</div>}
-                  {r.odgovor && (
-                    <div style={{ marginTop: '8px', padding: '8px 12px', background: 'rgba(212,175,55,.05)', borderRadius: '8px', border: '0.5px solid rgba(212,175,55,.1)' }}>
-                      <div style={{ fontSize: '11px', color: gold, marginBottom: '2px' }}>Odgovor salona:</div>
-                      <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.5)', fontStyle: 'italic' }}>{r.odgovor}</div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-            {klijentUlogovan && (
-              <button
-                type="button"
-                onClick={() => setShowRecenzijaModal(true)}
-                style={{ marginTop: '16px', background: 'transparent', color: gold, border: `0.5px solid ${gold}`, padding: '10px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                ✏️ Ostavi recenziju
-              </button>
-            )}
-          </div>
-        )}
-
-        {recenzije.length === 0 && klijentUlogovan && (
-          <div style={{ marginTop: '32px', marginBottom: '32px', textAlign: 'center' }}>
-            <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.4)', marginBottom: '12px' }}>Budite prvi koji će ostaviti recenziju!</p>
-            <button
-              type="button"
-              onClick={() => setShowRecenzijaModal(true)}
-              style={{ background: 'transparent', color: gold, border: `0.5px solid ${gold}`, padding: '10px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
-            >
-              ✏️ Ostavi recenziju
-            </button>
-          </div>
-        )}
-
-        {salonSlike.length > 0 && (
+        {activeView === 'booking' && salonSlike.length > 0 && (
           <div style={{ marginTop: '32px', marginBottom: '32px' }}>
             <h3 style={{ fontSize: '18px', fontWeight: 500, color: '#f5f0e8', marginBottom: '20px' }}>🏆 Istaknuti radovi</h3>
             <div style={{ maxWidth: '600px', margin: '0 auto' }}>
@@ -2403,6 +2445,57 @@ export default function SalonLandingClient({
           </div>
         )}
 
+        {activeView === 'booking' && recenzije.length > 0 && (
+          <div style={{ marginTop: '32px', marginBottom: '32px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 500, color: '#f5f0e8', marginBottom: '16px' }}>
+              ⭐ Recenzije <span style={{ fontSize: '14px', color: 'rgba(245,240,232,.35)', fontWeight: 400 }}>({prosjecnaOcjena} · {recenzije.length})</span>
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {recenzije.slice(0, 5).map((r) => (
+                <div key={r.id} style={{ background: 'rgba(255,255,255,.03)', border: '0.5px solid rgba(255,255,255,.06)', borderRadius: '12px', padding: '14px 16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: '15px', color: gold, letterSpacing: '2px' }}>
+                      {Array.from({ length: 5 }, (_, i) => (i < r.ocjena ? '★' : '☆')).join('')}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'rgba(245,240,232,.3)' }}>
+                      {r.salon_clients?.ime || 'Kupac'} · {new Date(r.created_at).toLocaleDateString('sr')}
+                    </div>
+                  </div>
+                  {r.komentar && <div style={{ fontSize: '13px', color: 'rgba(245,240,232,.7)', marginTop: '8px', lineHeight: 1.5 }}>{r.komentar}</div>}
+                  {r.odgovor && (
+                    <div style={{ marginTop: '8px', padding: '8px 12px', background: 'rgba(212,175,55,.05)', borderRadius: '8px', border: '0.5px solid rgba(212,175,55,.1)' }}>
+                      <div style={{ fontSize: '11px', color: gold, marginBottom: '2px' }}>Odgovor salona:</div>
+                      <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.5)', fontStyle: 'italic' }}>{r.odgovor}</div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            {klijentUlogovan && (
+              <button
+                type="button"
+                onClick={() => setShowRecenzijaModal(true)}
+                style={{ marginTop: '16px', background: 'transparent', color: gold, border: `0.5px solid ${gold}`, padding: '10px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+              >
+                ✏️ Ostavi recenziju
+              </button>
+            )}
+          </div>
+        )}
+
+        {activeView === 'booking' && recenzije.length === 0 && klijentUlogovan && (
+          <div style={{ marginTop: '32px', marginBottom: '32px', textAlign: 'center' }}>
+            <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.4)', marginBottom: '12px' }}>Budite prvi koji će ostaviti recenziju!</p>
+            <button
+              type="button"
+              onClick={() => setShowRecenzijaModal(true)}
+              style={{ background: 'transparent', color: gold, border: `0.5px solid ${gold}`, padding: '10px 20px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
+            >
+              ✏️ Ostavi recenziju
+            </button>
+          </div>
+        )}
+
         {renderMainColumn()}
 
         <div style={{ marginTop: '48px', paddingTop: '24px', borderTop: '0.5px solid rgba(212,175,55,.1)', textAlign: 'center' }}>
@@ -2411,6 +2504,18 @@ export default function SalonLandingClient({
           </p>
         </div>
       </div>
+
+      {bookingChoiceOpen && (
+        <BookingAuthChoiceModal
+          slug={slug}
+          salonNaziv={salon.naziv}
+          gold={gold}
+          goldBorder={goldBorder}
+          onContinueAsGuest={nastaviKaoGost}
+          onGoogleError={(msg) => setInAppToast({ title: 'Google prijava', body: msg })}
+          onClose={() => setBookingChoiceOpen(false)}
+        />
+      )}
 
       {bookingPickerOpen && (
         <BookingPickerModal

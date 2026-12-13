@@ -58,11 +58,10 @@ function KupacRegistracijaForm() {
   const [forma, setForma] = useState({ ime: '', telefon: '', email: '', lozinka: '' })
 
   useEffect(() => {
-    if (!googleParam) return
     let cancelled = false
 
-    const hydrateGoogleCustomer = async () => {
-      const session = await waitForClientSession(10, 80)
+    const hydrateActiveCustomer = async () => {
+      const session = googleParam ? await waitForClientSession(10, 80) : (await supabase.auth.getSession()).data.session
       if (cancelled || !session?.user) return
 
       const meta = (session.user.user_metadata || {}) as Record<string, unknown>
@@ -126,11 +125,17 @@ function KupacRegistracijaForm() {
       }))
     }
 
-    void hydrateGoogleCustomer()
+    void hydrateActiveCustomer()
     return () => {
       cancelled = true
     }
   }, [googleParam, nextPath, router])
+
+  const handleUseAnotherCustomerAccount = async () => {
+    await supabase.auth.signOut({ scope: 'local' })
+    setGoogleSession(null)
+    setForma({ ime: '', telefon: '', email: '', lozinka: '' })
+  }
 
   const handleSubmit = async () => {
     const ime = forma.ime.trim()
@@ -334,7 +339,22 @@ function KupacRegistracijaForm() {
             color: 'rgba(245,240,232,.85)',
           }}
         >
-          Povezan Google nalog: <span style={{ color: '#d4af37', fontWeight: 500 }}>{googleSession.email}</span>
+          Povezan nalog: <span style={{ color: '#d4af37', fontWeight: 500 }}>{googleSession.email}</span>{' '}
+          <button
+            type="button"
+            onClick={() => void handleUseAnotherCustomerAccount()}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'rgba(245,240,232,.65)',
+              textDecoration: 'underline',
+              cursor: 'pointer',
+              fontSize: 12,
+              padding: 0,
+            }}
+          >
+            Koristi drugi email
+          </button>
         </div>
       )}
 

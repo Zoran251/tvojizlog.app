@@ -1,5 +1,4 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
-import { isCustomerMetadata } from '@/lib/user-role'
 
 export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -28,10 +27,6 @@ export async function resolveOwnedSalon<T extends Record<string, unknown> = Reco
   | { ok: true; salon: T & { id: string } }
   | { ok: false; status: number; error: string }
 > {
-  if (isCustomerMetadata(user)) {
-    return { ok: false, status: 403, error: 'Pristup je dozvoljen samo vlasnicima salona.' }
-  }
-
   if (requestedSalonId && !isValidUuid(requestedSalonId)) {
     return { ok: false, status: 400, error: 'Neispravan identifikator salona.' }
   }

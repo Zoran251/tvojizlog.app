@@ -461,14 +461,425 @@ export async function POST(request: Request) {
     const usluga_id = rawUslugaId || null
     const zaposleni_id = rawZaposleniId || null
 
+    const srvClient = getServerSupabaseClient()
     const authToken = getBearerToken(request)
+
+    const uslugaIdZaObavestenje =
+      usluga_id && String(usluga_id).trim() ? String(usluga_id).trim() : null
+    const napomenaZaMail =
+      typeof napomena === 'string' && napomena.trim() ? napomena.trim() : null
+    const datumVrijemeStr =
+      naivniBelgradDatumVremeUUtcIso(String(datum_vrijeme).trim()) ?? String(datum_vrijeme).trim()
+    const zapId = zaposleni_id && String(zaposleni_id).trim() ? String(zaposleni_id).trim() : null
+
+    // Helper za provjeru smjene/pauze i slanje obavještenja nakon kreiranja termina
+    const provjeriZaposlenogIRadno = async (lookupClient: SupabaseClient) => {
+      if (!zapId) return null
+      const { data: empData, error: empErr } = await lookupClient
+        .from('zaposleni')
+        .select('id, aktivan, smjena_od, smjena_do, pauza_od, pauza_do')
+        .eq('id', zapId)
+        .eq('salon_id', salon_id)
+        .maybeSingle()
+
+      if (empErr || !empData) return null
+
+      if (empData.aktivan === false) {
+        return NextResponse.json(
+          { error: 'Izabrani zaposleni trenutno nije dostupan za zakazivanje.' },
+          { status: 409 },
+        )
+      }
+      let uslugaTrajanje = 30
+      if (uslugaIdZaObavestenje) {
+        const { data: uRow } = await lookupClient
+          .from('usluge')
+          .select('trajanje')
+          .eq('id', uslugaIdZaObavestenje)
+          .eq('salon_id', salon_id)
+          .maybeSingle()
+        if (uRow?.trajanje) {
+          uslugaTrajanje = Math.max(5, Math.min(480, Number(uRow.trajanje)))
+        }
+      }
+      const schedCheck = checkEmployeeShiftAndBreak(datumVrijemeStr, uslugaTrajanje, empData)
+      if (!schedCheck.ok) {
+        const alt = await pronadjiAlternativneTermine(
+          lookupClient,
+          String(salon_id),
+          String(datum_vrijeme),
+          datumVrijemeStr,
+          uslugaIdZaObavestenje,
+          zapId,
+        )
+        return NextResponse.json(
+          {
+            error: schedCheck.message,
+            alternative_times: alt,
+          },
+          { status: 409 },
+        )
+      }
+      return null
+    }
+
+    const posaljiObavjestenjaIAutoPotvrdu = async (opts: {
+      terminIdOut: string | null
+      authUserId: string | null
+      klijentEmailZaObavestenje: string
+      salonCfg: { auto_confirm: boolean; naziv: string; slug: string | null } | null
+    }) => {
+      const notifyTasks: Array<Promise<unknown>> = [
+        posaljiEmailNoviTermin({
+          salonId: String(salon_id),
+          terminId: opts.terminIdOut,
+          ime: imeKlijenta,
+          telefon: telefonKlijenta,
+          datumVrijeme: datumVrijemeStr,
+          uslugaId: uslugaIdZaObavestenje,
+          napomena: napomenaZaMail,
+          klijentEmail: opts.klijentEmailZaObavestenje,
+        }),
+        posaljiEmailKorisnikuNakonZakazivanja({
+          toEmail: opts.klijentEmailZaObavestenje,
+          salonId: String(salon_id),
+          datumVrijeme: datumVrijemeStr,
+          ime: imeKlijenta,
+          uslugaId: uslugaIdZaObavestenje,
+        }),
+        posaljiPushNotifikacijuSalonu({
+          salonId: String(salon_id),
+          ime: imeKlijenta,
+          datumVrijeme: datumVrijemeStr,
+        }),
+      ]
+      if (opts.salonCfg?.auto_confirm && srvClient) {
+        notifyTasks.push(
+          autoConfirmTermin(
+            srvClient,
+            opts.terminIdOut,
+            String(salon_id),
+            opts.authUserId,
+            opts.salonCfg.naziv || 'Salon',
+            opts.salonCfg.slug || String(salon_id),
+            uslugaIdZaObavestenje,
+            datumVrijemeStr,
+          ),
+        )
+      }
+      await Promise.allSettled(notifyTasks)
+    }
+
+    // -------------------------------------------------------------------------
+    // GRANA 1: GOST (bez Bearer tokena) — uz punu provjeru crne liste, salona,
+    // usluge, zaposlenog, radnog vremena i preklapanja.
+    // -------------------------------------------------------------------------
     if (!authToken) {
+      const guestEmail = typeof email === 'string' && email.trim() ? email.trim() : ''
+
+      if (srvClient) {
+        const blStatus = await resolveActiveBlacklistStatus(srvClient, {
+          authUserId: null,
+          telefon: telefonKlijenta,
+        })
+        if (blStatus.blocked) {
+          const latestAppeal = await fetchLatestAppeal(srvClient, {
+            blacklistId: blStatus.blacklist_id,
+            authUserId: null,
+            telefon: blStatus.telefon || telefonKlijenta,
+          })
+          const appealToken = signAppealToken({
+            uid: null,
+            blacklist_id: blStatus.blacklist_id ?? null,
+            telefon: blStatus.telefon || telefonKlijenta,
+            ime: blStatus.ime || imeKlijenta,
+            email: guestEmail || null,
+            salon_id: blStatus.salon_id ?? String(salon_id),
+            nivo: blStatus.nivo ?? 1,
+            razlog_blokade: blStatus.razlog ?? null,
+          })
+          return NextResponse.json(
+            {
+              error: buildBlockedCustomerMessage(blStatus),
+              blacklist_status: blStatus,
+              appeal_token: appealToken,
+              latest_appeal: latestAppeal,
+            },
+            { status: 403 }
+          )
+        }
+
+        const { data: salonRow, error: salonErr } = await srvClient
+          .from('saloni')
+          .select('id, aktivan, auto_confirm, naziv, slug')
+          .eq('id', salon_id)
+          .maybeSingle()
+
+        if (salonErr || !salonRow || salonRow.aktivan === false) {
+          return NextResponse.json({ error: 'Salon nije pronađen.' }, { status: 404 })
+        }
+
+        const salonCfg = {
+          auto_confirm: Boolean(salonRow.auto_confirm),
+          naziv: String(salonRow.naziv || 'Salon'),
+          slug: salonRow.slug ? String(salonRow.slug) : null,
+        }
+
+        if (uslugaIdZaObavestenje) {
+          const { data: uslugaRow } = await srvClient
+            .from('usluge')
+            .select('id, aktivan')
+            .eq('id', uslugaIdZaObavestenje)
+            .eq('salon_id', salon_id)
+            .maybeSingle()
+          if (!uslugaRow || uslugaRow.aktivan === false) {
+            return NextResponse.json({ error: 'Izabrana usluga nije dostupna.' }, { status: 400 })
+          }
+        }
+
+        const empCheckResp = await provjeriZaposlenogIRadno(srvClient)
+        if (empCheckResp) return empCheckResp
+
+        // Pronađi ili kreiraj gostujući salon_clients red (auth_user_id IS NULL)
+        const normTel = telefonKlijenta.replace(/[^0-9+]/g, '').replace(/^\+/, '')
+        let guestClientId: string | null = null
+
+        const { data: existingExact } = await srvClient
+          .from('salon_clients')
+          .select('id, email')
+          .eq('salon_id', salon_id)
+          .is('auth_user_id', null)
+          .eq('telefon', telefonKlijenta)
+          .limit(1)
+          .maybeSingle()
+
+        if (existingExact?.id) {
+          guestClientId = existingExact.id
+        } else if (normTel) {
+          const { data: existingNorm } = await srvClient
+            .from('salon_clients')
+            .select('id, email')
+            .eq('salon_id', salon_id)
+            .is('auth_user_id', null)
+            .eq('telefon_norm', normTel)
+            .limit(1)
+            .maybeSingle()
+          if (existingNorm?.id) {
+            guestClientId = existingNorm.id
+          }
+        }
+
+        if (guestClientId) {
+          await srvClient
+            .from('salon_clients')
+            .update({
+              ime: imeKlijenta,
+              ...(guestEmail ? { email: guestEmail.toLowerCase() } : {}),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', guestClientId)
+        } else {
+          const { data: insertedClient, error: insertClientErr } = await srvClient
+            .from('salon_clients')
+            .insert({
+              salon_id,
+              auth_user_id: null,
+              ime: imeKlijenta,
+              telefon: telefonKlijenta,
+              email: guestEmail ? guestEmail.toLowerCase() : null,
+            })
+            .select('id')
+            .single()
+
+          if (insertClientErr || !insertedClient?.id) {
+            // U slučaju paralelnog zahtjeva pokušaj ponovo pronaći gostujući red
+            const { data: retryRow } = await srvClient
+              .from('salon_clients')
+              .select('id')
+              .eq('salon_id', salon_id)
+              .is('auth_user_id', null)
+              .eq('telefon', telefonKlijenta)
+              .limit(1)
+              .maybeSingle()
+            if (retryRow?.id) {
+              guestClientId = retryRow.id
+            } else {
+              console.error('[termini] guest salon_clients insert error:', insertClientErr?.message)
+              return NextResponse.json({ error: 'Evidentiranje klijenta nije uspjelo.' }, { status: 500 })
+            }
+          } else {
+            guestClientId = insertedClient.id
+          }
+        }
+
+        const { data: insertedTermin, error: insertTerminErr } = await srvClient
+          .from('termini')
+          .insert({
+            salon_id,
+            client_id: guestClientId,
+            usluga_id: usluga_id || null,
+            zaposleni_id: zapId,
+            ime_klijenta: imeKlijenta,
+            telefon_klijenta: telefonKlijenta,
+            datum_vrijeme: datumVrijemeStr,
+            napomena: napomenaZaMail,
+            status: 'ceka',
+          })
+          .select('id')
+          .single()
+
+        if (!insertTerminErr && insertedTermin?.id) {
+          await posaljiObavjestenjaIAutoPotvrdu({
+            terminIdOut: insertedTermin.id,
+            authUserId: null,
+            klijentEmailZaObavestenje: guestEmail,
+            salonCfg,
+          })
+          return NextResponse.json({ success: true, termin_id: insertedTermin.id })
+        }
+
+        const guestMsg = insertTerminErr?.message || ''
+        const guestBiz = classifyTerminPoslovnaGreška(guestMsg)
+        if (guestBiz === 'radno') {
+          return NextResponse.json(
+            { error: 'Salon ne radi u izabrano vrijeme ili je zatvoren tog dana. Izaberite drugi termin.' },
+            { status: 409 }
+          )
+        }
+        if (guestBiz === 'van_smjene' || guestBiz === 'pauza') {
+          const alt = await pronadjiAlternativneTermine(
+            srvClient,
+            String(salon_id),
+            String(datum_vrijeme),
+            datumVrijemeStr,
+            uslugaIdZaObavestenje,
+            zapId,
+          )
+          return NextResponse.json(
+            {
+              error:
+                guestBiz === 'pauza'
+                  ? 'Izabrani zaposleni je na pauzi u tom terminu. Izaberite drugo vrijeme.'
+                  : 'Izabrani zaposleni ne radi u tom terminu (van smjene). Izaberite drugo vrijeme.',
+              alternative_times: alt,
+            },
+            { status: 409 }
+          )
+        }
+        if (guestBiz === 'preklapanje') {
+          const alt = await pronadjiAlternativneTermine(
+            srvClient,
+            String(salon_id),
+            String(datum_vrijeme),
+            datumVrijemeStr,
+            uslugaIdZaObavestenje,
+            zapId,
+          )
+          return NextResponse.json(
+            {
+              error: alt.length > 0
+                ? 'Željeni termin je zauzet. Predlažemo sljedeće slobodne termine:'
+                : 'Željeni termin je zauzet. Izaberite drugo vrijeme.',
+              alternative_times: alt,
+            },
+            { status: 409 }
+          )
+        }
+
+        console.error('[termini] guest insert error:', guestMsg)
+        return NextResponse.json({ error: 'Zakazivanje termina nije uspjelo.' }, { status: 500 })
+      }
+
+      // Fallback kada service_role nije prisutan: create_guest_booking RPC
+      const { data: guestRpcId, error: guestRpcErr } = await anonClient.rpc('create_guest_booking', {
+        p_salon_id: salon_id,
+        p_usluga_id: usluga_id || null,
+        p_zaposleni_id: zapId,
+        p_ime: imeKlijenta,
+        p_telefon: telefonKlijenta,
+        p_email: guestEmail || null,
+        p_datum_vrijeme: datumVrijemeStr,
+        p_napomena: napomenaZaMail,
+      })
+
+      if (!guestRpcErr) {
+        const terminIdOut = typeof guestRpcId === 'string' ? guestRpcId : null
+        await posaljiObavjestenjaIAutoPotvrdu({
+          terminIdOut,
+          authUserId: null,
+          klijentEmailZaObavestenje: guestEmail,
+          salonCfg: null,
+        })
+        return NextResponse.json({ success: true, termin_id: terminIdOut })
+      }
+
+      if (/BLOKIRAN/i.test(guestRpcErr.message)) {
+        return NextResponse.json(
+          { error: 'Zakazivanje nije moguće: ovaj broj telefona je privremeno ili trajno blokiran.' },
+          { status: 403 }
+        )
+      }
+      const fallbackBiz = classifyTerminPoslovnaGreška(guestRpcErr.message)
+      if (fallbackBiz === 'radno') {
+        return NextResponse.json(
+          { error: 'Salon ne radi u izabrano vrijeme ili je zatvoren tog dana. Izaberite drugi termin.' },
+          { status: 409 }
+        )
+      }
+      if (fallbackBiz === 'van_smjene' || fallbackBiz === 'pauza') {
+        const alt = await pronadjiAlternativneTermine(
+          anonClient,
+          String(salon_id),
+          String(datum_vrijeme),
+          datumVrijemeStr,
+          uslugaIdZaObavestenje,
+          zapId,
+        )
+        return NextResponse.json(
+          {
+            error:
+              fallbackBiz === 'pauza'
+                ? 'Izabrani zaposleni je na pauzi u tom terminu. Izaberite drugo vrijeme.'
+                : 'Izabrani zaposleni ne radi u tom terminu (van smjene). Izaberite drugo vrijeme.',
+            alternative_times: alt,
+          },
+          { status: 409 }
+        )
+      }
+      if (fallbackBiz === 'preklapanje') {
+        const alt = await pronadjiAlternativneTermine(
+          anonClient,
+          String(salon_id),
+          String(datum_vrijeme),
+          datumVrijemeStr,
+          uslugaIdZaObavestenje,
+          zapId,
+        )
+        return NextResponse.json(
+          {
+            error: alt.length > 0
+              ? 'Željeni termin je zauzet. Predlažemo sljedeće slobodne termine:'
+              : 'Željeni termin je zauzet. Izaberite drugo vrijeme.',
+            alternative_times: alt,
+          },
+          { status: 409 }
+        )
+      }
+
+      console.error('[termini] create_guest_booking RPC error:', guestRpcErr.message)
       return NextResponse.json(
-        { error: 'Za zakazivanje termina morate biti prijavljeni kao kupac.' },
-        { status: 401 }
+        {
+          error: isMissingRpcFunction(guestRpcErr.message)
+            ? 'Za zakazivanje kao gost potrebno je ažurirati bazu ili se prijaviti kao kupac.'
+            : 'Zakazivanje termina nije uspjelo.',
+        },
+        { status: isMissingRpcFunction(guestRpcErr.message) ? 503 : 500 }
       )
     }
 
+    // -------------------------------------------------------------------------
+    // GRANA 2: PRIJAVLJENI KUPAC (sa Bearer tokenom)
+    // -------------------------------------------------------------------------
     const { data: userRes, error: userErr } = await anonClient.auth.getUser(authToken)
     const authUserId = userRes.user?.id ?? null
     if (userErr || !authUserId) {
@@ -486,14 +897,13 @@ export async function POST(request: Request) {
       )
     }
 
-    const srvForBl = getServerSupabaseClient()
-    if (srvForBl) {
-      const blStatus = await resolveActiveBlacklistStatus(srvForBl, {
+    if (srvClient) {
+      const blStatus = await resolveActiveBlacklistStatus(srvClient, {
         authUserId,
         telefon: telefonKlijenta,
       })
       if (blStatus.blocked) {
-        const latestAppeal = await fetchLatestAppeal(srvForBl, {
+        const latestAppeal = await fetchLatestAppeal(srvClient, {
           blacklistId: blStatus.blacklist_id,
           authUserId,
           telefon: blStatus.telefon || telefonKlijenta,
@@ -565,17 +975,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Neuspješno povezivanje kupca sa salonom.' }, { status: 500 })
     }
 
-    const uslugaIdZaObavestenje =
-      usluga_id && String(usluga_id).trim() ? String(usluga_id).trim() : null
     const klijentEmailZaObavestenje =
       (typeof email === 'string' && email.trim() ? email.trim() : userRes.user.email || '') || ''
-    const napomenaZaMail =
-      typeof napomena === 'string' && napomena.trim() ? napomena.trim() : null
-    const datumVrijemeStr =
-      naivniBelgradDatumVremeUUtcIso(String(datum_vrijeme).trim()) ?? String(datum_vrijeme).trim()
 
     // Dohvati auto_confirm i slug (server client da zaobiđe RLS — kupac nema SELECT na saloni)
-    const srvClient = getServerSupabaseClient()
     let salonCfg: { auto_confirm: boolean; naziv: string; slug: string | null } | null = null
     if (srvClient) {
       const { data } = await srvClient
@@ -587,55 +990,8 @@ export async function POST(request: Request) {
     }
 
     // Provera smjene i pauze zaposlenog na serveru (odbrana i kad SQL migracija još nije pokrenuta)
-    const zapId = zaposleni_id && String(zaposleni_id).trim() ? String(zaposleni_id).trim() : null
-    if (zapId) {
-      const lookupClient = srvClient || userClient
-      const { data: empData, error: empErr } = await lookupClient
-        .from('zaposleni')
-        .select('id, aktivan, smjena_od, smjena_do, pauza_od, pauza_do')
-        .eq('id', zapId)
-        .eq('salon_id', salon_id)
-        .maybeSingle()
-
-      if (!empErr && empData) {
-        if (empData.aktivan === false) {
-          return NextResponse.json(
-            { error: 'Izabrani zaposleni trenutno nije dostupan za zakazivanje.' },
-            { status: 409 },
-          )
-        }
-        let uslugaTrajanje = 30
-        if (uslugaIdZaObavestenje) {
-          const { data: uRow } = await lookupClient
-            .from('usluge')
-            .select('trajanje')
-            .eq('id', uslugaIdZaObavestenje)
-            .eq('salon_id', salon_id)
-            .maybeSingle()
-          if (uRow?.trajanje) {
-            uslugaTrajanje = Math.max(5, Math.min(480, Number(uRow.trajanje)))
-          }
-        }
-        const schedCheck = checkEmployeeShiftAndBreak(datumVrijemeStr, uslugaTrajanje, empData)
-        if (!schedCheck.ok) {
-          const alt = await pronadjiAlternativneTermine(
-            lookupClient,
-            String(salon_id),
-            String(datum_vrijeme),
-            datumVrijemeStr,
-            uslugaIdZaObavestenje,
-            zapId,
-          )
-          return NextResponse.json(
-            {
-              error: schedCheck.message,
-              alternative_times: alt,
-            },
-            { status: 409 },
-          )
-        }
-      }
-    }
+    const empCheckResp = await provjeriZaposlenogIRadno(srvClient || userClient)
+    if (empCheckResp) return empCheckResp
 
     const bookingPayload = {
       p_salon_id: salon_id,
@@ -651,48 +1007,12 @@ export async function POST(request: Request) {
 
     if (!bookingRpcError) {
       const terminIdOut = typeof rpcBookingId === 'string' ? rpcBookingId : null
-      const notifyTasks: Array<Promise<unknown>> = [
-        posaljiEmailNoviTermin({
-          salonId: String(salon_id),
-          terminId: terminIdOut,
-          ime: imeKlijenta,
-          telefon: telefonKlijenta,
-          datumVrijeme: datumVrijemeStr,
-          uslugaId: uslugaIdZaObavestenje,
-          napomena: napomenaZaMail,
-          klijentEmail: klijentEmailZaObavestenje,
-        }),
-        posaljiEmailKorisnikuNakonZakazivanja({
-          toEmail: klijentEmailZaObavestenje,
-          salonId: String(salon_id),
-          datumVrijeme: datumVrijemeStr,
-          ime: imeKlijenta,
-          uslugaId: uslugaIdZaObavestenje,
-        }),
-        posaljiPushNotifikacijuSalonu({
-          salonId: String(salon_id),
-          ime: imeKlijenta,
-          datumVrijeme: datumVrijemeStr,
-        }),
-      ]
-      if (salonCfg?.auto_confirm) {
-        const srv = getServerSupabaseClient()
-        if (srv) {
-          notifyTasks.push(
-            autoConfirmTermin(
-              srv,
-              terminIdOut,
-              String(salon_id),
-              authUserId,
-              salonCfg.naziv || 'Salon',
-              salonCfg.slug || String(salon_id),
-              uslugaIdZaObavestenje,
-              datumVrijemeStr,
-            ),
-          )
-        }
-      }
-      await Promise.allSettled(notifyTasks)
+      await posaljiObavjestenjaIAutoPotvrdu({
+        terminIdOut,
+        authUserId,
+        klijentEmailZaObavestenje,
+        salonCfg,
+      })
       return NextResponse.json({ success: true, termin_id: terminIdOut })
     }
 
@@ -752,48 +1072,12 @@ export async function POST(request: Request) {
       })
       if (!legacyBookingError) {
         const terminIdOut = typeof legacyBookingId === 'string' ? legacyBookingId : null
-        const legacyNotifyTasks: Array<Promise<unknown>> = [
-          posaljiEmailNoviTermin({
-            salonId: String(salon_id),
-            terminId: terminIdOut,
-            ime: imeKlijenta,
-            telefon: telefonKlijenta,
-            datumVrijeme: datumVrijemeStr,
-            uslugaId: uslugaIdZaObavestenje,
-            napomena: napomenaZaMail,
-            klijentEmail: klijentEmailZaObavestenje,
-          }),
-          posaljiEmailKorisnikuNakonZakazivanja({
-            toEmail: klijentEmailZaObavestenje,
-            salonId: String(salon_id),
-            datumVrijeme: datumVrijemeStr,
-            ime: imeKlijenta,
-            uslugaId: uslugaIdZaObavestenje,
-          }),
-          posaljiPushNotifikacijuSalonu({
-            salonId: String(salon_id),
-            ime: imeKlijenta,
-            datumVrijeme: datumVrijemeStr,
-          }),
-        ]
-        if (salonCfg?.auto_confirm) {
-          const srv = getServerSupabaseClient()
-          if (srv) {
-            legacyNotifyTasks.push(
-              autoConfirmTermin(
-                srv,
-                terminIdOut,
-                String(salon_id),
-                authUserId,
-                salonCfg.naziv || 'Salon',
-                salonCfg.slug || String(salon_id),
-                uslugaIdZaObavestenje,
-                datumVrijemeStr,
-              ),
-            )
-          }
-        }
-        await Promise.allSettled(legacyNotifyTasks)
+        await posaljiObavjestenjaIAutoPotvrdu({
+          terminIdOut,
+          authUserId,
+          klijentEmailZaObavestenje,
+          salonCfg,
+        })
         return NextResponse.json({ success: true, termin_id: terminIdOut })
       }
       const legacyBiz = classifyTerminPoslovnaGreška(legacyBookingError.message)

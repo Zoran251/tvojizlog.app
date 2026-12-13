@@ -8,7 +8,6 @@ import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { getBearerToken } from '@/lib/salon-auth'
 import { verifySignupProof } from '@/lib/signup-proof'
 import { UUID_REGEX } from '@/lib/validation'
-import { isCustomerMetadata } from '@/lib/user-role'
 
 const registerInitialSchema = z.object({
   userId: z.string().trim().regex(UUID_REGEX, 'Nevažeći format korisničkog ID-a.'),
@@ -16,7 +15,7 @@ const registerInitialSchema = z.object({
   email: z.string().trim().email('Neispravna email adresa.').max(200),
   telefon: z.string().trim().max(40).optional().default(''),
   grad: z.string().trim().max(80).optional().default(''),
-  tip: z.string().trim().max(60).optional().default(''),
+  tip: z.string().trim().max(250).optional().default(''),
   referalKod: z.string().trim().max(32).optional(),
   referal_kod: z.string().trim().max(32).optional(),
   prihvatioUslove: z.boolean().optional(),
@@ -75,7 +74,7 @@ export async function POST(request: Request) {
         auth: { persistSession: false, autoRefreshToken: false },
       })
       const { data: callerData, error: callerErr } = await anonClient.auth.getUser(bearer)
-      if (!callerErr && callerData.user && callerData.user.id === uid && !isCustomerMetadata(callerData.user)) {
+      if (!callerErr && callerData.user && callerData.user.id === uid) {
         callerAuthorized = true
       }
     }
@@ -107,8 +106,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Korisnički nalog nije pronađen.' }, { status: 403 })
     }
 
-    if (isCustomerMetadata(verifiedUser)) {
-      return NextResponse.json({ error: 'Nalog kupca ne može kreirati salon.' }, { status: 403 })
+    const { data: existingOwnSalon } = await admin.from('saloni').select('id').eq('id', uid).maybeSingle()
+    if (existingOwnSalon) {
+      return NextResponse.json({ error: 'Salon je već kreiran za ovaj nalog.' }, { status: 409 })
     }
 
     if (verifiedUser.email && verifiedUser.email.toLowerCase() !== email.toLowerCase()) {

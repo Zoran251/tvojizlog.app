@@ -3,7 +3,6 @@ import { createClient } from '@supabase/supabase-js'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient } from '@/lib/server-supabase'
 import { rateLimitByIpDistributed } from '@/lib/rate-limit'
-import { getAppRole } from '@/lib/user-role'
 import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
 import { SUPABASE_PUBLIC_ENV_MISSING } from '@/lib/supabase-service-role-hint'
 import {
@@ -137,9 +136,6 @@ export async function POST(request: Request) {
   const user = userData.user
   if (userErr || !user) {
     return NextResponse.json({ error: 'Sesija je istekla. Prijavite se ponovo.' }, { status: 401 })
-  }
-  if (getAppRole(user) === 'customer') {
-    return NextResponse.json({ error: 'Samo vlasnik salona može ručno unijeti termin.' }, { status: 403 })
   }
 
   let body: {

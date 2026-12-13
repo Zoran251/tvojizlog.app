@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { getSafeNextPath, parseSalonSlugFromPath } from '@/lib/safe-next-path'
-import { waitForClientSession } from '@/lib/wait-client-session'
 import type { AppealSummary, BlacklistStatus } from '@/lib/blacklist'
 import { BrandLogo } from '@/components/brand-logo'
 
@@ -51,28 +50,62 @@ function AuthCallbackInner() {
   useEffect(() => {
     let cancelled = false
 
+    const waitForOAuthSession = async (maxWaitMs: number) => {
+      const deadline = Date.now() + maxWaitMs
+      while (Date.now() < deadline) {
+        const { data } = await supabase.auth.getSession()
+        if (data.session) return data.session
+        await new Promise((r) => setTimeout(r, 100))
+      }
+      const { data } = await supabase.auth.getSession()
+      return data.session ?? null
+    }
+
     const run = async () => {
-      if (oauthError) {
+      const hashParams =
+        typeof window !== 'undefined' && window.location.hash.length > 1
+          ? new URLSearchParams(window.location.hash.slice(1))
+          : null
+      const hashError = hashParams?.get('error')
+      const hashErrorDesc = hashParams?.get('error_description')
+
+      const effectiveOAuthError = oauthError || hashError
+      const effectiveOAuthDesc = oauthErrorDesc || hashErrorDesc
+
+      if (effectiveOAuthError) {
         if (!cancelled) {
           setGreska(
-            oauthError === 'access_denied'
+            effectiveOAuthError === 'access_denied'
               ? 'Google prijava je otkazana.'
-              : oauthErrorDesc || 'Google autentifikacija nije uspjela.',
+              : effectiveOAuthDesc || 'Google autentifikacija nije uspjela.',
           )
         }
         return
       }
 
-      let session = await waitForClientSession(8, 80)
+      // 1) Provjeri da li je detectSessionInUrl već upisao sesiju ili je u toku
+      const initial = await supabase.auth.getSession()
+      let session = initial.data.session ?? null
 
       if (!session && code) {
-        const { data: exchanged, error: exErr } = await supabase.auth.exchangeCodeForSession(code)
-        if (!exErr && exchanged.session) {
-          session = exchanged.session
-        } else {
-          // detectSessionInUrl je možda već zamijenio code paralelno
-          session = await waitForClientSession(12, 100)
+        // Kratko sačekaj da ugrađeni detectSessionInUrl završi ako je već pokrenuo razmjenu
+        session = await waitForOAuthSession(500)
+        if (!session && !cancelled) {
+          const { data: exchanged, error: exErr } = await supabase.auth.exchangeCodeForSession(code)
+          if (!exErr && exchanged.session) {
+            session = exchanged.session
+          } else {
+            // Ako je detectSessionInUrl u međuvremenu završio paralelno, pokupi sesiju
+            session = await waitForOAuthSession(1800)
+            if (!session && !cancelled && exErr?.message) {
+              console.error('[auth/callback] exchangeCodeForSession:', exErr.message)
+              setGreska(`Google prijava nije dovršena (${exErr.message}). Pokušajte ponovo.`)
+              return
+            }
+          }
         }
+      } else if (!session && hashParams?.get('access_token')) {
+        session = await waitForOAuthSession(2000)
       }
 
       if (cancelled) return
@@ -131,12 +164,6 @@ function AuthCallbackInner() {
         }
         if (data.has_salon) {
           window.location.href = '/dashboard'
-          return
-        }
-        if (data.role_conflict === 'customer_account') {
-          setGreska(
-            'Ovaj Google nalog je već registrovan kao nalog kupca. Za kreiranje salona koristite drugu email adresu.',
-          )
           return
         }
         const regParams = new URLSearchParams({ google: '1' })
