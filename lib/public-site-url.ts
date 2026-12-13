@@ -1,4 +1,4 @@
-export const CANONICAL_SITE_URL = 'https://tvojizlog.app'
+export const CANONICAL_SITE_URL = 'https://www.tvojizlog.app'
 
 function normalizePublicOrigin(raw: string): string {
   const trimmed = raw.trim()
@@ -6,7 +6,7 @@ function normalizePublicOrigin(raw: string): string {
   const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   try {
     const parsed = new URL(withProto)
-    if (parsed.hostname.toLowerCase() === 'www.tvojizlog.app') {
+    if (parsed.hostname.toLowerCase() === 'tvojizlog.app') {
       return CANONICAL_SITE_URL
     }
     return parsed.origin

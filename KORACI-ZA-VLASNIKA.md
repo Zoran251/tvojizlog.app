@@ -11,11 +11,11 @@ Ovaj dokument sadrži tačne korake i upute za administraciju, domen, hosting i 
 ---
 
 ## 2. Vercel postavke domena
-1. **Glavni produkcioni domen:** Dodajte `tvojizlog.app` kao primarni domen u Vercel projektnim postavkama (**Settings → Domains**).
-2. **Preusmjeravanje sa `www`:** Podesite da `www.tvojizlog.app` automatski radi **301 preusmjeravanje** na `https://tvojizlog.app`.
-3. **Preusmjeravanje sa starog Vercel domena:** Ako ste koristili `tvojizlog.vercel.app`, postavite trajnu 301 redirekciju na `https://tvojizlog.app`.
+1. **Glavni produkcioni domen:** Postavite `www.tvojizlog.app` kao primarni produkcioni domen u Vercel postavkama (**Settings → Domains**).
+2. **Preusmjeravanje sa apex domena (`tvojizlog.app`):** Ako korisnik unese `tvojizlog.app` (bez `www`), Vercel i aplikacijski middleware automatski vrše **301 preusmjeravanje** na `https://www.tvojizlog.app`.
+3. **Preusmjeravanje sa starog Vercel domena:** Svaki pristup staroj adresi `tvojizlog.vercel.app` se automatski 301 preusmjerava na `https://www.tvojizlog.app`.
 4. **Environment varijable na Vercelu:**
-   - `NEXT_PUBLIC_SITE_URL=https://tvojizlog.app`
+   - `NEXT_PUBLIC_SITE_URL=https://www.tvojizlog.app`
    - `NEXT_PUBLIC_SUPABASE_URL` = Vaš Supabase URL
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ili `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) = Javni Supabase anon ključ
    - `SUPABASE_SERVICE_ROLE_SECRET` = Tajni service_role ključ (isključivo server-only, nikad u `NEXT_PUBLIC_*`)
@@ -26,18 +26,18 @@ Ovaj dokument sadrži tačne korake i upute za administraciju, domen, hosting i 
 ---
 
 ## 3. DNS zapisi
-U vašem DNS registraru (Cloudflare, Namecheap, ili drugi) za domen `tvojizlog.app` postavite:
-- **A zapis:** `@` → IP adresa koju Vercel zahtijeva (obično `76.76.21.21`).
-- **CNAME zapis:** `www` → `cname.vercel-dns.com` (sa aktivnim 301 preusmjeravanjem na root).
+U vašem DNS registraru (Cloudflare, Namecheap, ili drugi) za domen postavite:
+- **CNAME zapis:** `www` → `cname.vercel-dns.com` (označite `www.tvojizlog.app` kao primarni domen na Vercelu).
+- **A zapis:** `@` (apex `tvojizlog.app`) → `76.76.21.21` (sa preusmjeravanjem na `www.tvojizlog.app`).
 
 ---
 
 ## 4. Supabase Auth postavke
 U Supabase Dashboardu (**Authentication → URL Configuration**):
-- **Site URL:** `https://tvojizlog.app`
+- **Site URL:** `https://www.tvojizlog.app`
 - **Redirect URLs:** 
-  - `https://tvojizlog.app/**`
-  - `https://tvojizlog.app/auth/callback`
+  - `https://www.tvojizlog.app/**`
+  - `https://www.tvojizlog.app/auth/callback`
 
 ---
 

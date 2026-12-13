@@ -48,10 +48,10 @@ function buildCspHeader(nonce: string, allowPreviewIframe: boolean): string {
 export function proxy(request: NextRequest) {
   const hostHeader = request.headers.get('host') || ''
   const hostname = hostHeader.split(':')[0].toLowerCase()
-  if (hostname === 'www.tvojizlog.app') {
+  if (hostname === 'tvojizlog.app' || (hostname.endsWith('.vercel.app') && hostname.includes('tvojizlog'))) {
     const url = request.nextUrl.clone()
     url.protocol = 'https:'
-    url.hostname = 'tvojizlog.app'
+    url.hostname = 'www.tvojizlog.app'
     return NextResponse.redirect(url, 301)
   }
 
