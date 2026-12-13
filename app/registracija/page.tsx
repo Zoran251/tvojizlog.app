@@ -7,12 +7,22 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/supabase'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
+import { buildSalonPublicUrl, CANONICAL_SITE_URL, getPublicSiteBase } from '@/lib/public-site-url'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { isCustomerMetadata } from '@/lib/user-role'
 import { GoogleAuthButton } from '@/components/google-auth-button'
 import { BrandLogo } from '@/components/brand-logo'
 
-const tipovi = ['Frizerski salon', 'Kozmetički salon', 'Salon za nokte', 'Spa / Wellness', 'Barbershop', 'Drugo']
+const tipovi = [
+  'Frizerski salon',
+  'Kozmetički salon',
+  'Salon za nokte',
+  'Barbershop',
+  'Grumer',
+  'Veterinar',
+  'Spa / Wellness',
+  'Drugo',
+]
 
 type SalonRegistrationForm = {
   naziv: string
@@ -42,6 +52,7 @@ function RegistracijaForm() {
   const [korak, setKorak] = useState(1)
   const [loading, setLoading] = useState(false)
   const [greska, setGreska] = useState('')
+  const [kreiraniSlug, setKreiraniSlug] = useState('')
   const [googleSession, setGoogleSession] = useState<{ userId: string; email: string } | null>(null)
   const [forma, setForma] = useState<SalonRegistrationForm>({
     naziv: '',
@@ -178,6 +189,7 @@ function RegistracijaForm() {
           id: session.user.id,
           naziv: forma.naziv.trim(),
           slug,
+          landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL),
           email,
           telefon: forma.telefon.trim(),
           grad: forma.grad.trim(),
@@ -227,7 +239,7 @@ function RegistracijaForm() {
             signup_proof: r.signup_proof || undefined,
           }),
         })
-        const j2 = (await res2.json()) as { error?: string }
+        const j2 = (await res2.json()) as { error?: string; slug?: string }
         if (!res2.ok) {
           setGreska(
             formatAuthError(
@@ -239,6 +251,7 @@ function RegistracijaForm() {
           setLoading(false)
           return
         }
+        if (j2.slug) setKreiraniSlug(j2.slug)
         setKorak(3)
         setLoading(false)
         return
@@ -305,6 +318,7 @@ function RegistracijaForm() {
         id: r.userId,
         naziv: forma.naziv,
         slug: slug,
+        landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL),
         email,
         telefon: forma.telefon,
         grad: forma.grad,
@@ -327,6 +341,7 @@ function RegistracijaForm() {
         return
       }
 
+      setKreiraniSlug(slug)
       setKorak(3)
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Nepoznata greška'
@@ -383,8 +398,8 @@ function RegistracijaForm() {
             <div style={{ animation: 'fadeUp .4s ease' }}>
               <div style={{ marginBottom: '28px' }}>
                 <div style={{ fontSize: '12px', color: '#d4af37', letterSpacing: '.5px', marginBottom: '8px' }}>KORAK 1 OD 2</div>
-                <h1 style={{ fontSize: '26px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>Koje tipove salona vodiš?</h1>
-                <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.4)', lineHeight: 1.6 }}>Možeš izabrati više opcija (npr. frizerski salon i barbershop).</p>
+                <h1 style={{ fontSize: '26px', fontWeight: 500, color: '#f5f0e8', marginBottom: '8px' }}>Koje usluge pružaš?</h1>
+                <p style={{ fontSize: '14px', color: 'rgba(245,240,232,.4)', lineHeight: 1.6 }}>Možeš izabrati više opcija (npr. frizerski salon, kozmetički salon, grumer, veterinar).</p>
               </div>
               <div role="group" aria-label="Tipovi salona" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '28px' }}>
                 {tipovi.map(t => (
@@ -541,9 +556,9 @@ function RegistracijaForm() {
                 Provjeri email i potvrdi registraciju, zatim se prijavi.
               </p>
               <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '12px', padding: '16px', marginBottom: '28px' }}>
-                <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', marginBottom: '6px' }}>TVOJA LANDING PAGE</div>
-                <div style={{ fontSize: '15px', color: '#d4af37', fontWeight: 500 }}>
-                  tvojizlog.app/salon/{fallbackSalonSlug(buildSalonSlug(forma.naziv))}
+                <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', marginBottom: '6px' }}>TVOJ JAVNI LINK</div>
+                <div style={{ fontSize: '15px', color: '#d4af37', fontWeight: 500, wordBreak: 'break-all' }}>
+                  {buildSalonPublicUrl(kreiraniSlug || fallbackSalonSlug(buildSalonSlug(forma.naziv)), getPublicSiteBase())}
                 </div>
               </div>
               <Link href="/login" style={{ display: 'block', width: '100%', padding: '16px', borderRadius: '16px', background: 'linear-gradient(135deg,#d4af37,#b8960c)', color: '#0a0a0a', fontSize: '16px', fontWeight: 600, textDecoration: 'none', textAlign: 'center' }}>

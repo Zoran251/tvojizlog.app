@@ -19,7 +19,7 @@ export function verifySameOrigin(request: Request): boolean {
     ''
   const requestHost = hostHeader.split(',')[0]?.trim().toLowerCase()
 
-  const allowedHosts = new Set<string>()
+  const allowedHosts = new Set<string>(['www.tvojizlog.app', 'tvojizlog.app'])
   if (requestHost) allowedHosts.add(requestHost)
 
   const siteHost = extractHostname(getPublicSiteBase())

@@ -92,9 +92,17 @@ function KupacRegistracijaForm() {
             .maybeSingle()
           if (!pubSalon.error && pubSalon.data?.id) {
             salonIdForLink = pubSalon.data.id
-          } else if (pubSalon.error) {
+          } else {
             const { data: salonRow } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
-            if (salonRow?.id) salonIdForLink = salonRow.id
+            if (salonRow?.id) {
+              salonIdForLink = salonRow.id
+            } else {
+              const res = await fetch(`/api/salon/resolve?slug=${encodeURIComponent(slug)}`).catch(() => null)
+              if (res?.ok) {
+                const resolved = (await res.json().catch(() => null)) as { id?: string } | null
+                if (resolved?.id) salonIdForLink = resolved.id
+              }
+            }
           }
           if (salonIdForLink) {
             await linkKupacNaSalon({
@@ -226,10 +234,16 @@ function KupacRegistracijaForm() {
         .maybeSingle()
       if (!pubSalon.error && pubSalon.data?.id) {
         salonIdForLink = pubSalon.data.id
-      } else if (pubSalon.error) {
+      } else {
         const { data: salonRow, error: salonErr } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
         if (!salonErr && salonRow?.id) {
           salonIdForLink = salonRow.id
+        } else {
+          const res = await fetch(`/api/salon/resolve?slug=${encodeURIComponent(slug)}`).catch(() => null)
+          if (res?.ok) {
+            const resolved = (await res.json().catch(() => null)) as { id?: string } | null
+            if (resolved?.id) salonIdForLink = resolved.id
+          }
         }
       }
       if (salonIdForLink) {

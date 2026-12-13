@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
+import { buildSalonPublicUrl, CANONICAL_SITE_URL } from '@/lib/public-site-url'
 import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { getBearerToken } from '@/lib/salon-auth'
 import { verifySignupProof } from '@/lib/signup-proof'
@@ -128,6 +129,7 @@ export async function POST(request: Request) {
       id: uid,
       naziv,
       slug,
+      landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL),
       email: email.toLowerCase(),
       telefon,
       grad,

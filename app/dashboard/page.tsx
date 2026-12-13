@@ -10,7 +10,7 @@ import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
 import { getAppRole } from '@/lib/user-role'
 import { DEFAULT_BRAND_COLORS } from '@/lib/hex-color'
 import { validatePasswordComplexity } from '@/lib/validation'
-import { getPublicSiteBase } from '@/lib/public-site-url'
+import { buildSalonPublicUrl, CANONICAL_SITE_URL, getPublicSiteBase } from '@/lib/public-site-url'
 import {
   datumKljucBelgrad,
   formatDatumBelgrad,
@@ -548,18 +548,23 @@ export default function Dashboard() {
 
       const salonId = salonData.id
       let workingSlug = buildSalonSlug(salonData.slug || '')
+      const existingLanding = typeof salonData.landing_page === 'string' ? salonData.landing_page.trim() : ''
       if (!workingSlug) {
-        const landingPage = typeof salonData.landing_page === 'string' ? salonData.landing_page : ''
-        const pathSlug = landingPage.split('/salon/')[1]?.split('?')[0] || ''
+        const pathSlug = existingLanding.split('/salon/')[1]?.split('?')[0] || ''
         workingSlug = buildSalonSlug(pathSlug) || fallbackSalonSlug(salonData.naziv || salonId)
-
+      }
+      const expectedLanding = buildSalonPublicUrl(workingSlug, CANONICAL_SITE_URL)
+      if (!salonData.slug || existingLanding !== expectedLanding) {
         void supabase
           .from('saloni')
-          .update({ slug: workingSlug })
+          .update({
+            ...(salonData.slug ? {} : { slug: workingSlug }),
+            landing_page: expectedLanding,
+          })
           .eq('id', salonId)
           .then(({ error: slugUpdateError }) => {
             if (slugUpdateError) {
-              console.error('Greška pri automatskom popravku sluga:', slugUpdateError)
+              console.error('Greška pri automatskom popravku sluga/linka:', slugUpdateError)
             }
           })
       }
@@ -846,7 +851,7 @@ export default function Dashboard() {
     let cancelled = false
     setQrLoading(true)
     setQrError('')
-    const fullUrl = `${getPublicSiteBase()}/salon/${resolvedSlug}`
+    const fullUrl = buildSalonPublicUrl(resolvedSlug, getPublicSiteBase())
 
     ;(async () => {
       try {

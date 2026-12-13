@@ -303,9 +303,9 @@ export default function DemoDashboard() {
               </p>
               <div style={{ background: 'rgba(212,175,55,.1)', border: `0.5px solid ${goldBorder}`, borderRadius: '14px', padding: '16px', marginBottom: '16px' }}>
                 <div style={{ color: muted, fontSize: '11px', marginBottom: '6px' }}>JAVNI LINK</div>
-                <div style={{ color: gold, fontSize: '15px', wordBreak: 'break-all' }}>https://tvojizlog.app/salon/elegance</div>
+                <div style={{ color: gold, fontSize: '15px', wordBreak: 'break-all' }}>https://www.tvojizlog.app/salon/elegance</div>
               </div>
-              <button style={btnGold} onClick={() => { navigator.clipboard.writeText('https://tvojizlog.app/salon/elegance'); showToast('Link kopiran (demo)') }}>
+              <button style={btnGold} onClick={() => { navigator.clipboard.writeText('https://www.tvojizlog.app/salon/elegance'); showToast('Link kopiran (demo)') }}>
                 Kopiraj link
               </button>
             </div>

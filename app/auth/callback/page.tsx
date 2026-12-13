@@ -169,6 +169,12 @@ function AuthCallbackInner() {
           const fallbackSalon = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
           if (!fallbackSalon.error && fallbackSalon.data?.id) {
             salonId = fallbackSalon.data.id
+          } else {
+            const res = await fetch(`/api/salon/resolve?slug=${encodeURIComponent(slug)}`).catch(() => null)
+            if (res?.ok) {
+              const resolved = (await res.json().catch(() => null)) as { id?: string } | null
+              if (resolved?.id) salonId = resolved.id
+            }
           }
         }
 

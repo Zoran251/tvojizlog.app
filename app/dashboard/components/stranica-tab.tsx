@@ -1,7 +1,7 @@
 'use client'
 
-import React from 'react'
-import { getPublicSiteBase } from '@/lib/public-site-url'
+import React, { useState } from 'react'
+import { buildSalonPublicUrl, getPublicSiteBase } from '@/lib/public-site-url'
 import type { DashboardStyles } from '../types'
 
 interface StranicaTabProps {
@@ -26,31 +26,54 @@ export default function StranicaTab({
   preuzmiQrSvg,
 }: StranicaTabProps) {
   const { gold, goldFaint, goldBorder, muted, text, cardStyle, btnGold, btnOutline } = styles
+  const [kopirano, setKopirano] = useState(false)
+  const [manualUrl, setManualUrl] = useState('')
+
+  const siteBase = getPublicSiteBase()
+  const fullSalonUrl = resolvedSlug ? buildSalonPublicUrl(resolvedSlug, siteBase) : ''
+  const shortSalonUrl = resolvedSlug && siteBase ? `${siteBase.replace(/\/$/, '')}/${resolvedSlug}` : ''
+
+  const kopirajLink = async () => {
+    if (!fullSalonUrl) return
+    try {
+      await navigator.clipboard.writeText(fullSalonUrl)
+      setManualUrl('')
+      setKopirano(true)
+      window.setTimeout(() => setKopirano(false), 2200)
+    } catch {
+      setManualUrl(fullSalonUrl)
+    }
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={cardStyle}>
-        <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '16px' }}>Tvoja landing page</h3>
+        <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '16px' }}>Tvoja javna stranica</h3>
         <div style={{ background: goldFaint, border: `0.5px solid ${goldBorder}`, borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
           <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>TVOJ LINK</div>
           <div style={{ fontSize: '15px', color: gold, fontWeight: 500, wordBreak: 'break-all' }}>
-            {getPublicSiteBase() || '…'}/salon/{resolvedSlug}
+            {fullSalonUrl || '…'}
           </div>
+          {shortSalonUrl ? (
+            <div style={{ fontSize: '12px', color: muted, marginTop: '8px', wordBreak: 'break-all' }}>
+              Kratki link: <span style={{ color: text }}>{shortSalonUrl}</span>
+            </div>
+          ) : null}
           {!process.env.NEXT_PUBLIC_SITE_URL?.trim() && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? (
             <p style={{ fontSize: 11, color: 'rgba(245,240,232,.35)', marginTop: 8, lineHeight: 1.45 }}>
               Lokalni prikaz: QR i kopirani link koriste localhost. Za produkciju dodaj u Vercel (ili .env.local) varijablu{' '}
-              <code style={{ color: gold }}>NEXT_PUBLIC_SITE_URL</code> punim URL-om salona (npr. https://app.vercel.app).
+              <code style={{ color: gold }}>NEXT_PUBLIC_SITE_URL</code> punim URL-om (npr. https://www.tvojizlog.app).
             </p>
           ) : null}
         </div>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
             style={btnGold}
             disabled={!resolvedSlug}
-            onClick={() => navigator.clipboard.writeText(`${getPublicSiteBase()}/salon/${resolvedSlug}`)}
+            onClick={() => void kopirajLink()}
           >
-            Kopiraj link
+            {kopirano ? '✓ Link kopiran' : 'Kopiraj link'}
           </button>
           <a
             href={`/salon/${resolvedSlug}`}
@@ -67,6 +90,26 @@ export default function StranicaTab({
             Otvori stranicu →
           </a>
         </div>
+        {manualUrl ? (
+          <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <span style={{ fontSize: '11px', color: muted }}>Kopirajte link ručno:</span>
+            <input
+              type="text"
+              readOnly
+              value={manualUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              style={{
+                width: '100%',
+                background: '#1a1a1a',
+                border: `0.5px solid ${goldBorder}`,
+                borderRadius: '10px',
+                padding: '10px 12px',
+                fontSize: '13px',
+                color: text,
+              }}
+            />
+          </div>
+        ) : null}
       </div>
       <div style={cardStyle}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '16px' }}>QR kod</h3>
@@ -98,9 +141,9 @@ export default function StranicaTab({
           </div>
           <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <p style={{ fontSize: '13px', color: muted, lineHeight: 1.7, marginBottom: '14px' }}>
-              Odštampaj QR kod i postavi ga u salon.
+              Odštampaj QR kod i postavi ga na vidno mjesto.
               <br />
-              Klijenti skeniranjem dolaze na tvoju stranicu (isti link kao gore).
+              Klijenti skeniranjem dolaze direktno na tvoju stranicu (isti link kao gore).
             </p>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <button type="button" style={btnGold} disabled={!qrDataUrl || qrLoading} onClick={preuzmiQrPng}>
