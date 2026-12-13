@@ -15,32 +15,20 @@ function normalizePublicOrigin(raw: string): string {
   }
 }
 
-function isLocalHostname(hostname: string): boolean {
-  const h = hostname.toLowerCase()
-  return h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0' || h === '::1'
-}
-
 /**
  * Javni osnovni URL (bez završnog /) za linkove salona i QR kod.
  *
- * - U pregledaču na javnom domenu (npr. `https://tvojizlog.app`) koristi aktuelni origin.
- * - Na localhostu koristi `NEXT_PUBLIC_SITE_URL` ako je postavljen, ili aktuelni origin.
- * - Na serveru koristi `NEXT_PUBLIC_SITE_URL`, zatim `VERCEL_PROJECT_PRODUCTION_URL`,
- *   pa kanonski domen `https://tvojizlog.app`.
+ * - U pretraživaču uvijek koristi trenutni origin (`window.location.origin`),
+ *   što omogućava da i u AI Studio preview okruženju (`*.run.app`) i na lokalu (`localhost`)
+ *   svi generisani i kopirani linkovi rade odmah.
+ * - Na serveru koristi NEXT_PUBLIC_SITE_URL ili kanonski domen.
  */
 export function getPublicSiteBase(): string {
-  const rawEnv = process.env.NEXT_PUBLIC_SITE_URL?.trim()
-
   if (typeof window !== 'undefined' && window.location?.origin) {
-    if (!isLocalHostname(window.location.hostname)) {
-      return normalizePublicOrigin(window.location.origin)
-    }
-    if (rawEnv) {
-      return normalizePublicOrigin(rawEnv)
-    }
-    return window.location.origin
+    return normalizePublicOrigin(window.location.origin)
   }
 
+  const rawEnv = process.env.NEXT_PUBLIC_SITE_URL?.trim()
   if (rawEnv) {
     return normalizePublicOrigin(rawEnv)
   }
@@ -64,4 +52,3 @@ export function publicUrl(slug: string): string {
   const root = getPublicSiteBase().replace(/\/$/, '') || CANONICAL_SITE_URL
   return cleanSlug ? `${root}/${cleanSlug}` : root
 }
-

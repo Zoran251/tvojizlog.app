@@ -396,7 +396,8 @@ export default function DemoDashboard() {
           </div>
         )
 
-      case 'stranica':
+      case 'stranica': {
+        const publicDemoUrl = typeof window !== 'undefined' ? `${window.location.origin}/${currentSalon.id}-demo` : `https://tvojizlog.app/${currentSalon.id}-demo`
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={cardStyle}>
@@ -406,14 +407,15 @@ export default function DemoDashboard() {
               </p>
               <div style={{ background: 'rgba(212,175,55,.08)', border: `0.5px solid ${goldBorder}`, borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
                 <div style={{ fontSize: '11px', color: muted, marginBottom: '4px' }}>JAVNI LINK</div>
-                <div style={{ fontSize: '15px', color: gold, fontWeight: 600 }}>https://tvojizlog.app/{currentSalon.id}-demo</div>
+                <div style={{ fontSize: '15px', color: gold, fontWeight: 600 }}>{publicDemoUrl}</div>
               </div>
-              <button style={btnGold} onClick={() => { navigator.clipboard.writeText(`https://tvojizlog.app/${currentSalon.id}-demo`); showToast('Link kopiran!') }}>
+              <button style={btnGold} onClick={() => { navigator.clipboard.writeText(publicDemoUrl); showToast('Link kopiran!') }}>
                 Kopiraj link
               </button>
             </div>
           </div>
         )
+      }
 
       case 'lojalnost':
         return (
