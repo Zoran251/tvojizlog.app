@@ -1,35 +1,84 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import {
+  LayoutDashboard,
+  BarChart3,
+  Users,
+  PawPrint,
+  ClipboardList,
+  Scissors,
+  Sparkles,
+  Stethoscope,
+  Package,
+  Calendar,
+  Star,
+  ExternalLink,
+  Gift,
+  Plus,
+  Copy,
+  Check,
+  AlertTriangle,
+  ArrowRight,
+  UserCheck,
+  type LucideIcon,
+} from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
 
-const gold = '#d4af37'
-const text = '#f5f0e8'
-const muted = 'rgba(245,240,232,.55)'
-const goldBorder = 'rgba(212,175,55,.22)'
-
-const cardStyle: React.CSSProperties = {
-  background: '#161616', border: `0.5px solid ${goldBorder}`, borderRadius: '16px', padding: '24px'
+type DemoVertical = {
+  id: string
+  naziv: string
+  kratkiNaziv: string
+  salonNaziv: string
+  grad: string
+  tip: 'salon' | 'ljubimci' | 'veterinar'
+  desc: string
+  icon: LucideIcon
 }
 
-const btnGold: React.CSSProperties = {
-  background: `linear-gradient(135deg,${gold},#b8960c)`, color: '#0a0a0a',
-  border: 'none', padding: '10px 20px', borderRadius: '10px',
-  fontWeight: 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'sans-serif'
-}
-
-const btnOutline: React.CSSProperties = {
-  background: 'transparent', color: muted, border: `0.5px solid ${goldBorder}`,
-  padding: '10px 20px', borderRadius: '10px', fontSize: '13px',
-  cursor: 'pointer', fontFamily: 'sans-serif'
-}
-
-const DJELATNOSTI_DEMO = [
-  { id: 'frizer', naziv: 'Frizer & Barber', icon: '💈', salonNaziv: 'Salon Elegance', grad: 'Banja Luka', tip: 'salon', desc: 'Moderan frizerski i barber salon sa upravljanjem terminima i formulama boja.' },
-  { id: 'kozmetika', naziv: 'Kozmetika & Spa', icon: '✨', salonNaziv: 'Aura Beauty', grad: 'Sarajevo', tip: 'salon', desc: 'Kozmetički salon i spa centar sa praćenjem tretmana i paketa.' },
-  { id: 'grumer', naziv: 'Grumer za ljubimce', icon: '🐕', salonNaziv: 'Paw Spa', grad: 'Banja Luka', tip: 'ljubimci', desc: 'Salon za njegu i uljepšavanje kućnih ljubimaca sa kartonima i napomenama o ponašanju.' },
-  { id: 'veterinar', naziv: 'Veterinarska stanica', icon: '🩺', salonNaziv: 'VetCare Ambulanta', grad: 'Banja Luka', tip: 'veterinar', desc: 'Veterinarska ambulanta sa kartonima pacijenata, istorijom posjeta i vakcinama.' },
+const DJELATNOSTI_DEMO: DemoVertical[] = [
+  {
+    id: 'frizer',
+    naziv: 'Frizer & Barber',
+    kratkiNaziv: 'Frizer & Barber',
+    salonNaziv: 'Salon Elegance',
+    grad: 'Banja Luka',
+    tip: 'salon',
+    desc: 'Moderan frizerski i barber salon sa upravljanjem terminima i formulama boja.',
+    icon: Scissors,
+  },
+  {
+    id: 'kozmetika',
+    naziv: 'Kozmetika & Spa',
+    kratkiNaziv: 'Kozmetika & Spa',
+    salonNaziv: 'Aura Beauty',
+    grad: 'Sarajevo',
+    tip: 'salon',
+    desc: 'Kozmetički salon i spa centar sa praćenjem tretmana, osoblja i paketa.',
+    icon: Sparkles,
+  },
+  {
+    id: 'grumer',
+    naziv: 'Grumer za ljubimce',
+    kratkiNaziv: 'Grumer',
+    salonNaziv: 'Paw Spa',
+    grad: 'Banja Luka',
+    tip: 'ljubimci',
+    desc: 'Salon za njegu kućnih ljubimaca sa kartonima, kilažom i napomenama o ponašanju.',
+    icon: PawPrint,
+  },
+  {
+    id: 'veterinar',
+    naziv: 'Veterinarska stanica',
+    kratkiNaziv: 'Veterinar',
+    salonNaziv: 'VetCare Ambulanta',
+    grad: 'Banja Luka',
+    tip: 'veterinar',
+    desc: 'Veterinarska ambulanta sa kartonima pacijenata, istorijom posjeta i vakcinama.',
+    icon: Stethoscope,
+  },
 ]
 
 type TerminItem = {
@@ -37,182 +86,399 @@ type TerminItem = {
   client: string
   pet?: string
   service: string
-  status: string
+  status: 'Potvrđen' | 'U toku' | 'Zakazano' | 'Na čekanju'
   note?: string
 }
 
-export default function DemoDashboard() {
-  const [djelatnost, setDjelatnost] = useState('frizer')
+type NavItem = {
+  id: string
+  label: string
+  icon: LucideIcon
+}
+
+function getStatusClass(status: TerminItem['status']): string {
+  switch (status) {
+    case 'Potvrđen':
+      return 'text-emerald-400'
+    case 'U toku':
+      return 'text-[#D4AF37]'
+    default:
+      return 'text-[#f5f0e8]/65'
+  }
+}
+
+function getInitials(name: string): string {
+  const clean = name.replace(/Dr vet\.\s*/i, '').trim()
+  const parts = clean.split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'TI'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+}
+
+function DemoDashboardInner() {
+  const searchParams = useSearchParams()
+  const paramDjelatnost = searchParams.get('djelatnost')
+  const validParam =
+    paramDjelatnost && DJELATNOSTI_DEMO.some((d) => d.id === paramDjelatnost)
+      ? paramDjelatnost
+      : null
+
+  const [djelatnostOverride, setDjelatnostOverride] = useState<string | null>(null)
+  const djelatnost = djelatnostOverride ?? validParam ?? 'frizer'
   const [aktivan, setAktivan] = useState('pregled')
+  const [statusFilter, setStatusFilter] = useState<'svi' | 'Potvrđen' | 'U toku' | 'Na čekanju'>('svi')
   const [toast, setToast] = useState('')
   const [toastShow, setToastShow] = useState(false)
-
-  useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get('djelatnost')
-    if (param && DJELATNOSTI_DEMO.some((d) => d.id === param)) {
-      setDjelatnost(param)
-      setAktivan('pregled')
-    }
-  }, [])
+  const [copiedLink, setCopiedLink] = useState(false)
 
   function showToast(msg: string) {
     setToast(msg)
     setToastShow(true)
-    setTimeout(() => setToastShow(false), 2500)
+    window.setTimeout(() => setToastShow(false), 2500)
   }
 
-  const currentSalon = DJELATNOSTI_DEMO.find(d => d.id === djelatnost) || DJELATNOSTI_DEMO[0]
+  const currentSalon = DJELATNOSTI_DEMO.find((d) => d.id === djelatnost) || DJELATNOSTI_DEMO[0]
   const isVetOrGroomer = currentSalon.tip === 'veterinar' || currentSalon.tip === 'ljubimci'
 
-  const navItems = isVetOrGroomer ? [
-    { id: 'pregled', icon: '🏠', label: 'Pregled' },
-    { id: 'analitika', icon: '📊', label: 'Analitika' },
-    { id: 'kartoni', icon: '🐾', label: 'Kartoni ljubimaca' },
-    { id: 'posjete', icon: '📋', label: 'Evidencija posjeta' },
-    { id: 'usluge', icon: currentSalon.icon, label: 'Usluge i pregledi' },
-    { id: 'zaposleni', icon: '🩺', label: 'Veterinari i osoblje' },
-    { id: 'lager', icon: '💉', label: 'Lijekovi i vakcine' },
-    { id: 'termini', icon: '📅', label: 'Zakazani termini' },
-    { id: 'recenzije', icon: '⭐', label: 'Recenzije' },
-    { id: 'stranica', icon: '🔗', label: 'Javni izlog' },
-  ] : [
-    { id: 'pregled', icon: '🏠', label: 'Pregled' },
-    { id: 'analitika', icon: '📊', label: 'Analitika' },
-    { id: 'klijenti', icon: '👤', label: 'Kartoni klijenata' },
-    { id: 'usluge', icon: currentSalon.icon, label: 'Usluge' },
-    { id: 'zaposleni', icon: '✂️', label: 'Zaposleni i smjene' },
-    { id: 'lager', icon: '📦', label: 'Lager i zalihe' },
-    { id: 'termini', icon: '📅', label: 'Termini' },
-    { id: 'recenzije', icon: '⭐', label: 'Recenzije' },
-    { id: 'stranica', icon: '🔗', label: 'Javni izlog' },
-    { id: 'lojalnost', icon: '🎁', label: 'Lojalnost' },
-  ]
+  const navItems: NavItem[] = isVetOrGroomer
+    ? [
+        { id: 'pregled', label: 'Pregled', icon: LayoutDashboard },
+        { id: 'analitika', label: 'Analitika', icon: BarChart3 },
+        { id: 'kartoni', label: 'Kartoni ljubimaca', icon: PawPrint },
+        { id: 'posjete', label: 'Evidencija posjeta', icon: ClipboardList },
+        { id: 'usluge', label: 'Usluge i pregledi', icon: currentSalon.icon },
+        { id: 'zaposleni', label: 'Veterinari i osoblje', icon: UserCheck },
+        { id: 'lager', label: 'Lijekovi i vakcine', icon: Package },
+        { id: 'termini', label: 'Zakazani termini', icon: Calendar },
+        { id: 'recenzije', label: 'Recenzije', icon: Star },
+        { id: 'stranica', label: 'Javni izlog', icon: ExternalLink },
+      ]
+    : [
+        { id: 'pregled', label: 'Pregled', icon: LayoutDashboard },
+        { id: 'analitika', label: 'Analitika', icon: BarChart3 },
+        { id: 'klijenti', label: 'Kartoni klijenata', icon: Users },
+        { id: 'usluge', label: 'Usluge', icon: currentSalon.icon },
+        { id: 'zaposleni', label: 'Zaposleni i smjene', icon: UserCheck },
+        { id: 'lager', label: 'Lager i zalihe', icon: Package },
+        { id: 'termini', label: 'Termini', icon: Calendar },
+        { id: 'recenzije', label: 'Recenzije', icon: Star },
+        { id: 'stranica', label: 'Javni izlog', icon: ExternalLink },
+        { id: 'lojalnost', label: 'Lojalnost', icon: Gift },
+      ]
+
+  const activeNav = navItems.find((n) => n.id === aktivan) ?? navItems[0]
 
   const renderContent = () => {
     switch (aktivan) {
       case 'pregled': {
-        const statsList = isVetOrGroomer ? [
-          { icon: '📅', value: '7', label: 'Pregleda danas' },
-          { icon: '🐾', value: '412', label: 'Kartona ljubimaca' },
-          { icon: '💉', value: '18', label: 'Vakcinacija ove sedmice' },
-          { icon: '⭐', value: '4.9', label: 'Prosječna ocjena' },
-        ] : [
-          { icon: '📅', value: '9', label: 'Termini danas' },
-          { icon: '💈', value: '14', label: 'Usluge salona' },
-          { icon: '📦', value: '37', label: 'Artikala u lageru' },
-          { icon: '👥', value: '184', label: 'Aktivnih klijenata' },
-        ]
+        const statsList = isVetOrGroomer
+          ? [
+              { label: 'Pregleda danas', value: '7', meta: '2 termina u pripremi' },
+              { label: 'Kartona ljubimaca', value: '412', meta: 'Aktivni kartoni' },
+              { label: 'Vakcinacija ove sedmice', value: '18', meta: 'Evidencija po roku' },
+              { label: 'Prosječna ocjena', value: '4.9', meta: 'Na osnovu 128 posjeta' },
+            ]
+          : [
+              { label: 'Termini danas', value: '9', meta: '3 termina u prijepodnevu' },
+              { label: 'Usluge salona', value: '14', meta: 'Aktivno u cjenovniku' },
+              { label: 'Artikala u lageru', value: '37', meta: '1 artikal ispod minimuma' },
+              { label: 'Aktivnih klijenata', value: '184', meta: 'Sačuvane formule i bilješke' },
+            ]
 
-        const terminiList: TerminItem[] = isVetOrGroomer ? [
-          { time: '09:00', client: 'Marko P.', pet: 'Rex (Njemački ovčar, 32kg)', service: 'Godišnja vakcinacija', status: 'potvrđen', note: 'Alergičan na penicilin' },
-          { time: '10:30', client: 'Ivana S.', pet: 'Maza (Pudlica, 7kg)', service: 'Higijensko šišanje', status: 'u toku', note: 'Malo nervozna' },
-          { time: '12:00', client: 'Dejan M.', pet: 'Bobi (Mačka, 4.2kg)', service: 'Kontrola rane', status: 'zakazano', note: 'Uredan nalaz' },
-        ] : [
-          { time: '09:30', client: 'Ana Marković', service: 'Žensko šišanje i feniranje', status: 'potvrđen' },
-          { time: '11:00', client: 'Mina Petrović', service: 'Bojenje izrastka (#6.1)', status: 'u toku' },
-          { time: '13:15', client: 'Jovana Ilić', service: 'Manikir gel', status: 'potvrđen' },
-        ]
+        const terminiList: TerminItem[] = isVetOrGroomer
+          ? [
+              {
+                time: '09:00',
+                client: 'Marko P.',
+                pet: 'Rex · Njemački ovčar, 32 kg',
+                service: 'Godišnja vakcinacija',
+                status: 'Potvrđen',
+                note: 'Alergičan na penicilin',
+              },
+              {
+                time: '10:30',
+                client: 'Ivana S.',
+                pet: 'Maza · Pudlica, 7 kg',
+                service: 'Higijensko šišanje',
+                status: 'U toku',
+                note: 'Osjetljive šape pri sušenju',
+              },
+              {
+                time: '12:00',
+                client: 'Dejan M.',
+                pet: 'Bobi · Mačka, 4.2 kg',
+                service: 'Kontrola rane',
+                status: 'Zakazano',
+                note: 'Uredan prethodni nalaz',
+              },
+            ]
+          : [
+              {
+                time: '09:30',
+                client: 'Ana Marković',
+                service: 'Žensko šišanje i feniranje',
+                status: 'Potvrđen',
+              },
+              {
+                time: '11:00',
+                client: 'Mina Petrović',
+                service: 'Bojenje izrastka (#6.1)',
+                status: 'U toku',
+              },
+              {
+                time: '13:15',
+                client: 'Jovana Ilić',
+                service: 'Manikir gel',
+                status: 'Potvrđen',
+              },
+            ]
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ background: 'rgba(212,175,55,.06)', border: `0.5px solid ${goldBorder}`, borderRadius: '12px', padding: '16px', marginBottom: '8px' }}>
-              <div style={{ fontSize: '12px', color: gold, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '4px' }}>Aktivni demo profil</div>
-              <div style={{ fontSize: '18px', fontWeight: 700, color: text }}>{currentSalon.salonNaziv} ({currentSalon.naziv})</div>
-              <div style={{ fontSize: '13px', color: muted, marginTop: '4px' }}>{currentSalon.desc}</div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
-              {statsList.map(s => (
-                <div key={s.label} style={cardStyle}>
-                  <div style={{ fontSize: '22px', marginBottom: '8px' }}>{s.icon}</div>
-                  <div style={{ fontSize: '26px', color: gold, fontWeight: 700 }}>{s.value}</div>
-                  <div style={{ color: muted, fontSize: '12px' }}>{s.label}</div>
-                </div>
-              ))}
-            </div>
-
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 500 }}>
-                  {isVetOrGroomer ? 'Današnji pacijenti i termini' : 'Današnji termini salona'}
-                </h3>
-                <button style={{ ...btnOutline, padding: '6px 12px', fontSize: '11px' }} onClick={() => showToast('Demo: Novi unos')}>+ Dodaj termin</button>
-              </div>
-              {terminiList.map(t => (
-                <div key={t.time + t.client} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '12px 0', borderTop: '0.5px solid rgba(255,255,255,.06)', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '14px' }}>{t.time} · {t.client} {t.pet && <span style={{ color: gold }}>({t.pet})</span>}</div>
-                    <div style={{ color: muted, fontSize: '12px', marginTop: '3px' }}>{t.service} {t.note && <span style={{ color: '#e07a7a' }}>— ⚠️ {t.note}</span>}</div>
+          <div className="space-y-6">
+            {/* 4-column flat KPI strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              {statsList.map((s) => (
+                <div
+                  key={s.label}
+                  className="bg-[#111111] border border-white/[0.08] rounded-xl p-5 flex flex-col justify-between gap-3"
+                >
+                  <div className="text-xs font-medium text-[#f5f0e8]/55">{s.label}</div>
+                  <div className="text-3xl font-semibold tracking-tight text-[#f5f0e8] tabular-nums">
+                    {s.value}
                   </div>
-                  <span style={{ color: t.status === 'potvrđen' ? '#7ddf9a' : gold, fontSize: '11px', padding: '4px 10px', borderRadius: '20px', background: t.status === 'potvrđen' ? 'rgba(125,223,154,.1)' : 'rgba(212,175,55,.1)' }}>
-                    {t.status}
-                  </span>
+                  <div className="text-xs text-[#D4AF37]/90">{s.meta}</div>
                 </div>
               ))}
+            </div>
+
+            {/* Today's schedule table */}
+            <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+              <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-[#f5f0e8]">
+                    {isVetOrGroomer ? 'Današnji pacijenti i termini' : 'Današnji termini salona'}
+                  </h2>
+                  <p className="text-xs text-[#f5f0e8]/50 mt-0.5">
+                    Pregled potvrđenih termina i napomena prije dolaska
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => showToast('Demo: Novi unos')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border border-[#D4AF37]/35 text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  Dodaj termin
+                </button>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                      <th className="py-3 px-5 sm:px-6 font-medium">Vrijeme</th>
+                      <th className="py-3 px-4 font-medium">
+                        {isVetOrGroomer ? 'Vlasnik / Pacijent' : 'Klijent'}
+                      </th>
+                      <th className="py-3 px-4 font-medium">Usluga i napomena</th>
+                      <th className="py-3 px-5 sm:px-6 font-medium text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06] text-sm">
+                    {terminiList.map((t) => (
+                      <tr key={t.time + t.client} className="hover:bg-white/[0.02] transition-colors">
+                        <td className="py-3.5 px-5 sm:px-6 font-mono text-xs text-[#D4AF37] tabular-nums whitespace-nowrap">
+                          {t.time}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-medium text-[#f5f0e8]">{t.client}</div>
+                          {t.pet && (
+                            <div className="text-xs text-[#f5f0e8]/55 mt-0.5">{t.pet}</div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="text-[#f5f0e8]/85">{t.service}</div>
+                          {t.note && (
+                            <div className="inline-flex items-center gap-1.5 text-xs text-red-400 mt-0.5">
+                              <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>{t.note}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-5 sm:px-6 text-right whitespace-nowrap">
+                          <span className={`text-xs font-medium ${getStatusClass(t.status)}`}>
+                            {t.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )
       }
 
-      case 'analitika':
+      case 'analitika': {
+        const weeklyData = [
+          { d: 'Pon', v: 19 },
+          { d: 'Uto', v: 26 },
+          { d: 'Sri', v: 22 },
+          { d: 'Čet', v: 31 },
+          { d: 'Pet', v: 35 },
+          { d: 'Sub', v: 28 },
+        ]
+        const maxVal = 40
+
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {[
                 { label: 'Ukupan prihod (30 dana)', value: isVetOrGroomer ? '492.000 RSD' : '346.500 RSD' },
                 { label: 'Rashodi / Materijal', value: isVetOrGroomer ? '145.000 RSD' : '89.200 RSD' },
                 { label: 'Neto dobit', value: isVetOrGroomer ? '347.000 RSD' : '257.300 RSD' },
-                { label: 'Broj usluga/pacijenata', value: isVetOrGroomer ? '124' : '98' },
-              ].map(s => (
-                <div key={s.label} style={cardStyle}>
-                  <div style={{ fontSize: '13px', color: muted, marginBottom: '8px' }}>{s.label}</div>
-                  <div style={{ fontSize: '22px', color: gold, fontWeight: 700 }}>{s.value}</div>
+                { label: 'Broj usluga / pacijenata', value: isVetOrGroomer ? '124' : '98' },
+              ].map((s) => (
+                <div
+                  key={s.label}
+                  className="bg-[#111111] border border-white/[0.08] rounded-xl p-5"
+                >
+                  <div className="text-xs font-medium text-[#f5f0e8]/55 mb-2.5">{s.label}</div>
+                  <div className="text-2xl font-semibold text-[#D4AF37] tabular-nums">{s.value}</div>
                 </div>
               ))}
             </div>
-            <div style={cardStyle}>
-              <h3 style={{ fontSize: '15px', fontWeight: 500, marginBottom: '14px' }}>Analitika posjeta i prometa po danima ({currentSalon.salonNaziv})</h3>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end' }}>
-                {[{ d: 'Pon', v: 19 }, { d: 'Uto', v: 26 }, { d: 'Sri', v: 22 }, { d: 'Čet', v: 31 }, { d: 'Pet', v: 35 }, { d: 'Sub', v: 28 }].map(day => (
-                  <div key={day.d} style={{ flex: 1, textAlign: 'center' }}>
-                    <div style={{ height: `${day.v * 2.5}px`, background: `linear-gradient(180deg,${gold},#b8960c)`, borderRadius: '6px 6px 0 0', minHeight: '20px' }} />
-                    <div style={{ fontSize: '11px', color: muted, marginTop: '6px' }}>{day.d}</div>
-                    <div style={{ fontSize: '10px', color: gold }}>{day.v}</div>
+
+            <div className="bg-[#111111] border border-white/[0.08] rounded-xl p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                <div>
+                  <h2 className="text-base font-semibold text-[#f5f0e8]">
+                    Analitika posjeta i prometa po danima
+                  </h2>
+                  <p className="text-xs text-[#f5f0e8]/50 mt-0.5">
+                    {currentSalon.salonNaziv} · Sedmični pregled realizovanih termina
+                  </p>
+                </div>
+                <span className="text-xs text-[#f5f0e8]/55 tabular-nums">Ukupno: 161 posjeta</span>
+              </div>
+
+              <div className="grid grid-cols-6 gap-3 sm:gap-5 items-end h-44 pt-4 border-b border-white/[0.08] pb-3">
+                {weeklyData.map((day) => {
+                  const pct = Math.round((day.v / maxVal) * 100)
+                  return (
+                    <div key={day.d} className="flex flex-col items-center justify-end h-full gap-2">
+                      <span className="text-xs font-mono text-[#D4AF37] tabular-nums">{day.v}</span>
+                      <div className="w-full max-w-[44px] flex-1 flex items-end">
+                        <div
+                          className="w-full rounded-t-md bg-gradient-to-b from-[#D4AF37] to-[#8F7017] transition-all duration-300"
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="grid grid-cols-6 gap-3 sm:gap-5 pt-2.5 text-center">
+                {weeklyData.map((day) => (
+                  <div key={day.d} className="text-xs text-[#f5f0e8]/60 font-medium">
+                    {day.d}
                   </div>
                 ))}
               </div>
             </div>
           </div>
         )
+      }
 
       case 'kartoni':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 500 }}>🐾 Kartoni kućnih ljubimaca i pacijenata ({currentSalon.salonNaziv})</h3>
-                <button style={btnGold} onClick={() => showToast('Demo: Dodavanje novog kartona ljubimca')}>+ Novi karton</button>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">
+                  Kartoni kućnih ljubimaca i pacijenata
+                </h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5 max-w-2xl">
+                  Specijalizovani karton za veterinare i grumere: vrsta, rasa, kilaža, alergije, ponašanje i potpisane saglasnosti vlasnika.
+                </p>
               </div>
-              <p style={{ fontSize: '12px', color: muted, marginBottom: '16px' }}>
-                Specijalizovani karton za veterinare i grumere: ime ljubimca, vrsta, rasa, kilaža, napomene o alergijama i ponašanju, saglasnosti i zakonski rokovi čuvanja.
-              </p>
+              <button
+                type="button"
+                onClick={() => showToast('Demo: Dodavanje novog kartona ljubimca')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Novi karton
+              </button>
+            </div>
+
+            <div className="divide-y divide-white/[0.06]">
               {[
-                { name: 'Rex', species: 'Pas (Njemački ovčar)', weight: '32.5 kg', owner: 'Marko Petrović', allergies: 'Alergičan na penicilin. Miran pri pregledu.', consent: 'Saglasnost potpisana (v. 1.2)' },
-                { name: 'Maza', species: 'Pas (Pudlica)', weight: '7.2 kg', owner: 'Ivana Savić', allergies: 'Nema poznatih alergija. Osjetljive šape.', consent: 'Saglasnost potpisana (v. 1.2)' },
-                { name: 'Bobi', species: 'Mačka (Domaća kratkodlaka)', weight: '4.1 kg', owner: 'Dejan Marković', allergies: 'Malo uplašen u ambulanti.', consent: 'Saglasnost potpisana (v. 1.2)' },
-              ].map(p => (
-                <div key={p.name} style={{ padding: '16px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-                    <div>
-                      <div style={{ fontSize: '16px', fontWeight: 700, color: gold }}>{p.name} <span style={{ fontSize: '12px', color: muted, fontWeight: 400 }}>({p.species}, {p.weight})</span></div>
-                      <div style={{ fontSize: '13px', color: text, marginTop: '4px' }}>Vlasnik: <strong>{p.owner}</strong></div>
-                      <div style={{ fontSize: '12px', color: '#e07a7a', marginTop: '3px' }}>⚠️ {p.allergies}</div>
-                      <div style={{ fontSize: '11px', color: '#7ddf9a', marginTop: '3px' }}>✓ {p.consent}</div>
+                {
+                  name: 'Rex',
+                  species: 'Pas · Njemački ovčar',
+                  weight: '32.5 kg',
+                  owner: 'Marko Petrović',
+                  allergies: 'Alergičan na penicilin. Miran pri pregledu.',
+                  consent: 'Saglasnost potpisana (v. 1.2)',
+                },
+                {
+                  name: 'Maza',
+                  species: 'Pas · Pudlica',
+                  weight: '7.2 kg',
+                  owner: 'Ivana Savić',
+                  allergies: 'Nema poznatih alergija. Osjetljive šape.',
+                  consent: 'Saglasnost potpisana (v. 1.2)',
+                },
+                {
+                  name: 'Bobi',
+                  species: 'Mačka · Domaća kratkodlaka',
+                  weight: '4.1 kg',
+                  owner: 'Dejan Marković',
+                  allergies: 'Malo uplašen u ambulanti.',
+                  consent: 'Saglasnost potpisana (v. 1.2)',
+                },
+              ].map((p) => (
+                <div
+                  key={p.name}
+                  className="px-5 py-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white/[0.02] transition-colors"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-base font-semibold text-[#D4AF37]">{p.name}</span>
+                      <span className="text-xs text-[#f5f0e8]/55 tabular-nums">
+                        {p.species} · {p.weight}
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <button style={{ ...btnOutline, padding: '6px 12px', fontSize: '11px' }} onClick={() => showToast(`Izvoz kartona za ${p.name}`)}>Izvoz JSON</button>
-                      <button style={{ ...btnGold, padding: '6px 12px', fontSize: '11px' }} onClick={() => showToast(`Otvaram istoriju posjeta za ${p.name}`)}>Istorija posjeta</button>
+                    <div className="text-sm text-[#f5f0e8]/85">
+                      Vlasnik: <span className="font-medium text-[#f5f0e8]">{p.owner}</span>
                     </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-0.5">
+                      <span className="inline-flex items-center gap-1.5 text-red-400">
+                        <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        {p.allergies}
+                      </span>
+                      <span className="text-emerald-400">{p.consent}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => showToast(`Izvoz kartona za ${p.name}`)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium border border-white/[0.14] text-[#f5f0e8]/75 hover:border-[#D4AF37]/50 hover:text-[#f5f0e8] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Izvoz JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => showToast(`Otvaram istoriju posjeta za ${p.name}`)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Istorija posjeta
+                    </button>
                   </div>
                 </div>
               ))}
@@ -222,27 +488,63 @@ export default function DemoDashboard() {
 
       case 'posjete':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 500 }}>📋 Evidencija posjeta i medicinski nalazi ({currentSalon.salonNaziv})</h3>
-                <button style={btnGold} onClick={() => showToast('Demo: Unos nove posjete')}>+ Nova posjeta / Nalaz</button>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">
+                  Evidencija posjeta i medicinski nalazi
+                </h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
+                  Unos urađenog zahvata, kliničkog nalaza, terapije i datuma sljedeće kontrole
+                </p>
               </div>
-              <p style={{ fontSize: '12px', color: muted, marginBottom: '16px' }}>
-                Unos urađenog zahvata, kliničkog nalaza, preporuke terapije i automatskog datuma sljedeće kontrole.
-              </p>
+              <button
+                type="button"
+                onClick={() => showToast('Demo: Unos nove posjete')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Nova posjeta / Nalaz
+              </button>
+            </div>
+
+            <div className="divide-y divide-white/[0.06]">
               {[
-                { pet: 'Rex', date: '12.12.2026.', summary: 'Godišnja vakcinacija protiv bjesnila i zaraznih bolesti', findings: 'Uredan nalaz, temperatura normalna, limfni čvorovi mirni.', recommendation: 'Ponoviti za 12 mjeseci.', nextCheck: '12.12.2027.' },
-                { pet: 'Maza', date: '10.12.2026.', summary: 'Higijensko šišanje i čišćenje ušiju', findings: 'Blaga upala desnog uha.', recommendation: 'Kapi Oטי-Free 5 dana 2x dnevno.', nextCheck: '17.12.2026.' },
-              ].map((v, i) => (
-                <div key={i} style={{ padding: '16px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <strong style={{ color: gold, fontSize: '14px' }}>{v.pet} — {v.summary}</strong>
-                    <span style={{ fontSize: '12px', color: muted }}>{v.date}</span>
+                {
+                  pet: 'Rex',
+                  date: '12.12.2026.',
+                  summary: 'Godišnja vakcinacija protiv bjesnila i zaraznih bolesti',
+                  findings: 'Uredan nalaz, temperatura normalna, limfni čvorovi mirni.',
+                  recommendation: 'Ponoviti za 12 mjeseci.',
+                  nextCheck: '12.12.2027.',
+                },
+                {
+                  pet: 'Maza',
+                  date: '10.12.2026.',
+                  summary: 'Higijensko šišanje i čišćenje ušiju',
+                  findings: 'Blaga upala desnog uha.',
+                  recommendation: 'Kapi Oti-Free 5 dana 2x dnevno.',
+                  nextCheck: '17.12.2026.',
+                },
+              ].map((v) => (
+                <div key={v.pet + v.date} className="px-5 py-5 sm:px-6 space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="text-sm font-semibold text-[#D4AF37]">
+                      {v.pet} — <span className="text-[#f5f0e8]">{v.summary}</span>
+                    </div>
+                    <span className="text-xs font-mono text-[#f5f0e8]/50 tabular-nums">{v.date}</span>
                   </div>
-                  <div style={{ fontSize: '13px', color: 'rgba(245,240,232,.8)', marginBottom: '4px' }}><strong>Nalaz:</strong> {v.findings}</div>
-                  <div style={{ fontSize: '13px', color: 'rgba(245,240,232,.8)', marginBottom: '6px' }}><strong>Preporuka:</strong> {v.recommendation}</div>
-                  {v.nextCheck && <div style={{ fontSize: '12px', color: '#7ddf9a' }}>⏰ Sljedeća kontrola: {v.nextCheck}</div>}
+                  <p className="text-sm text-[#f5f0e8]/75 m-0">
+                    <span className="text-[#f5f0e8]/50">Nalaz:</span> {v.findings}
+                  </p>
+                  <p className="text-sm text-[#f5f0e8]/75 m-0">
+                    <span className="text-[#f5f0e8]/50">Preporuka:</span> {v.recommendation}
+                  </p>
+                  {v.nextCheck && (
+                    <div className="text-xs font-medium text-emerald-400 tabular-nums pt-1">
+                      Sljedeća kontrola: {v.nextCheck}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -251,20 +553,56 @@ export default function DemoDashboard() {
 
       case 'klijenti':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 500 }}>👤 Kartoni klijenata i formule boja ({currentSalon.salonNaziv})</h3>
-                <button style={btnGold} onClick={() => showToast('Demo: Dodavanje klijenta')}>+ Novi klijent</button>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">
+                  Kartoni klijenata i formule boja
+                </h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
+                  Sačuvani recepti boja, napomene o vlasištu i preporučeni interval dolazaka
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => showToast('Demo: Dodavanje klijenta')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Novi klijent
+              </button>
+            </div>
+
+            <div className="divide-y divide-white/[0.06]">
               {[
-                { name: 'Ana Marković', phone: '062/111-222', formula: 'Farba #6.1 + Hidrogen 6% (vrijeme: 35 min)', notes: 'Osjetljivo vlasište, voli tople tonove' },
-                { name: 'Mina Petrović', phone: '063/333-444', formula: 'Balayage kestenjasti tonovi', notes: 'Dolazi na 6 sedmica' },
-              ].map(c => (
-                <div key={c.name} style={{ padding: '14px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div style={{ fontWeight: 600, fontSize: '14px', color: gold }}>{c.name} <span style={{ color: muted, fontSize: '12px' }}>({c.phone})</span></div>
-                  <div style={{ fontSize: '12px', color: text, marginTop: '4px' }}><strong>Formula / Bilješka:</strong> {c.formula}</div>
-                  <div style={{ fontSize: '12px', color: muted, marginTop: '2px' }}>{c.notes}</div>
+                {
+                  name: 'Ana Marković',
+                  phone: '062/111-222',
+                  formula: 'Farba #6.1 + Hidrogen 6% (vrijeme: 35 min)',
+                  notes: 'Osjetljivo vlasište, preferira tople tonove',
+                },
+                {
+                  name: 'Mina Petrović',
+                  phone: '063/333-444',
+                  formula: 'Balayage kestenjasti tonovi',
+                  notes: 'Dolazi u prosjeku svakih 6 sedmica',
+                },
+              ].map((c) => (
+                <div key={c.name} className="px-5 py-4 sm:px-6 flex items-start gap-3.5 hover:bg-white/[0.02] transition-colors">
+                  <div className="w-9 h-9 rounded-lg bg-[#1A1A1A] border border-white/[0.08] flex items-center justify-center text-xs font-semibold text-[#D4AF37] shrink-0">
+                    {getInitials(c.name)}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-sm font-semibold text-[#f5f0e8]">{c.name}</span>
+                      <span className="text-xs font-mono text-[#f5f0e8]/50 tabular-nums">{c.phone}</span>
+                    </div>
+                    <div className="text-xs sm:text-sm text-[#D4AF37]/90">
+                      <span className="text-[#f5f0e8]/55">Formula: </span>
+                      {c.formula}
+                    </div>
+                    <div className="text-xs text-[#f5f0e8]/55">{c.notes}</div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -272,57 +610,108 @@ export default function DemoDashboard() {
         )
 
       case 'usluge': {
-        const uslugeList = isVetOrGroomer ? [
-          { name: 'Godišnji sistematski pregled', price: '3.500 RSD', dur: '30 min' },
-          { name: 'Vakcinacija protiv bjesnila', price: '3.000 RSD', dur: '20 min' },
-          { name: 'Kupanje i higijensko šišanje', price: '4.200 RSD', dur: '60 min' },
-          { name: 'Ultrazvučna dijagnostika', price: '5.500 RSD', dur: '45 min' },
-        ] : [
-          { name: 'Žensko šišanje i stilizovanje', price: '2.200 RSD', dur: '45 min' },
-          { name: 'Feniranje', price: '1.500 RSD', dur: '30 min' },
-          { name: 'Bojenje izrastka', price: '4.500 RSD', dur: '60 min' },
-          { name: 'Manikir gel', price: '2.800 RSD', dur: '45 min' },
-        ]
+        const uslugeList = isVetOrGroomer
+          ? [
+              { name: 'Godišnji sistematski pregled', price: '3.500 RSD', dur: '30 min' },
+              { name: 'Vakcinacija protiv bjesnila', price: '3.000 RSD', dur: '20 min' },
+              { name: 'Kupanje i higijensko šišanje', price: '4.200 RSD', dur: '60 min' },
+              { name: 'Ultrazvučna dijagnostika', price: '5.500 RSD', dur: '45 min' },
+            ]
+          : [
+              { name: 'Žensko šišanje i stilizovanje', price: '2.200 RSD', dur: '45 min' },
+              { name: 'Feniranje', price: '1.500 RSD', dur: '30 min' },
+              { name: 'Bojenje izrastka', price: '4.500 RSD', dur: '60 min' },
+              { name: 'Manikir gel', price: '2.800 RSD', dur: '45 min' },
+            ]
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 500 }}>{currentSalon.icon} Usluge i cjenovnik ({currentSalon.salonNaziv})</h3>
-                <button style={btnGold} onClick={() => showToast('Demo: Dodavanje usluge')}>+ Dodaj uslugu</button>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">Usluge i cjenovnik</h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
+                  Automatski sinhronizovano sa vašim javnim izlogom za zakazivanje
+                </p>
               </div>
-              {uslugeList.map(u => (
-                <div key={u.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div><strong style={{ fontSize: '14px' }}>{u.name}</strong></div>
-                  <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-                    <span style={{ color: muted, fontSize: '12px' }}>{u.dur}</span>
-                    <span style={{ color: gold, fontWeight: 600, fontSize: '14px' }}>{u.price}</span>
-                  </div>
-                </div>
-              ))}
+              <button
+                type="button"
+                onClick={() => showToast('Demo: Dodavanje usluge')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Dodaj uslugu
+              </button>
             </div>
+
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                  <th className="py-3 px-5 sm:px-6 font-medium">Naziv usluge</th>
+                  <th className="py-3 px-4 font-medium text-right">Trajanje</th>
+                  <th className="py-3 px-5 sm:px-6 font-medium text-right">Cijena</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-sm">
+                {uslugeList.map((u) => (
+                  <tr key={u.name} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="py-3.5 px-5 sm:px-6 font-medium text-[#f5f0e8]">{u.name}</td>
+                    <td className="py-3.5 px-4 text-right text-xs text-[#f5f0e8]/55 tabular-nums whitespace-nowrap">
+                      {u.dur}
+                    </td>
+                    <td className="py-3.5 px-5 sm:px-6 text-right font-semibold text-[#D4AF37] tabular-nums whitespace-nowrap">
+                      {u.price}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )
       }
 
       case 'zaposleni':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 500 }}>{isVetOrGroomer ? '🩺 Veterinari i osoblje' : '✂️ Zaposleni i radne smjene'} ({currentSalon.salonNaziv})</h3>
-                <button style={btnGold} onClick={() => showToast('Demo: Dodavanje zaposlenog')}>+ Dodaj zaposlenog</button>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">
+                  {isVetOrGroomer ? 'Veterinari i osoblje' : 'Zaposleni i radne smjene'}
+                </h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
+                  Raspored smjena i dnevnih pauza utiče direktno na slobodne online termine
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => showToast('Demo: Dodavanje zaposlenog')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Dodaj zaposlenog
+              </button>
+            </div>
+
+            <div className="divide-y divide-white/[0.06]">
               {[
-                { name: isVetOrGroomer ? 'Dr vet. Aleksandar Ilić' : 'Marija Petrović', role: isVetOrGroomer ? 'Specijalista hirurgije' : 'Master frizer', schedule: 'Smjena: 08:00–16:00 · Pauza: 12:00–12:30' },
-                { name: isVetOrGroomer ? 'Dr vet. Jelena Novaković' : 'Jelena Nikolić', role: isVetOrGroomer ? 'Veterinarski tehničar' : 'Stilista', schedule: 'Smjena: 12:00–20:00 · Pauza: 16:00–16:30' },
-              ].map(z => (
-                <div key={z.name} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(212,175,55,.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px' }}>👤</div>
-                  <div style={{ flex: 1 }}>
-                    <div><strong>{z.name}</strong></div>
-                    <div style={{ color: muted, fontSize: '12px' }}>{z.role}</div>
-                    <div style={{ color: gold, fontSize: '11px', marginTop: '2px' }}>{z.schedule}</div>
+                {
+                  name: isVetOrGroomer ? 'Dr vet. Aleksandar Ilić' : 'Marija Petrović',
+                  role: isVetOrGroomer ? 'Specijalista hirurgije' : 'Master frizer',
+                  schedule: 'Smjena: 08:00–16:00 · Pauza: 12:00–12:30',
+                },
+                {
+                  name: isVetOrGroomer ? 'Dr vet. Jelena Novaković' : 'Jelena Nikolić',
+                  role: isVetOrGroomer ? 'Veterinarski tehničar' : 'Stilista',
+                  schedule: 'Smjena: 12:00–20:00 · Pauza: 16:00–16:30',
+                },
+              ].map((z) => (
+                <div key={z.name} className="px-5 py-4 sm:px-6 flex items-center gap-3.5 hover:bg-white/[0.02] transition-colors">
+                  <div className="w-10 h-10 rounded-lg bg-[#D4AF37]/10 border border-[#D4AF37]/25 flex items-center justify-center text-xs font-semibold text-[#D4AF37] shrink-0">
+                    {getInitials(z.name)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-[#f5f0e8]">{z.name}</div>
+                    <div className="text-xs text-[#f5f0e8]/55">{z.role}</div>
+                    <div className="text-xs text-[#D4AF37] mt-1 tabular-nums">{z.schedule}</div>
                   </div>
                 </div>
               ))}
@@ -331,73 +720,195 @@ export default function DemoDashboard() {
         )
 
       case 'lager': {
-        const lagerList = isVetOrGroomer ? [
-          { name: 'Vakcine protiv bjesnila (Nobivac)', amount: '32 doze', min: '10 doza', low: false },
-          { name: 'Sterilne gaze i konci', amount: '12 pak', min: '5 pak', low: false },
-          { name: 'Lidokain sprej 10%', amount: '1 bočica', min: '3 bočice', low: true },
-        ] : [
-          { name: 'Farba #6.1', amount: '8 kom', min: '4 kom', low: false },
-          { name: 'Hidrogen 6%', amount: '1.2 L', min: '1 L', low: false },
-          { name: 'Maska za kosu keratin', amount: '180 ml', min: '200 ml', low: true },
-        ]
+        const lagerList = isVetOrGroomer
+          ? [
+              { name: 'Vakcine protiv bjesnila (Nobivac)', amount: '32 doze', min: '10 doza', low: false },
+              { name: 'Sterilne gaze i konci', amount: '12 pak', min: '5 pak', low: false },
+              { name: 'Lidokain sprej 10%', amount: '1 bočica', min: '3 bočice', low: true },
+            ]
+          : [
+              { name: 'Farba #6.1', amount: '8 kom', min: '4 kom', low: false },
+              { name: 'Hidrogen 6%', amount: '1.2 L', min: '1 L', low: false },
+              { name: 'Maska za kosu keratin', amount: '180 ml', min: '200 ml', low: true },
+            ]
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 500 }}>{isVetOrGroomer ? '💉 Lijekovi, vakcine i potrošni materijal' : '📦 Lager boja, šampona i preparata'} ({currentSalon.salonNaziv})</h3>
-                <button style={btnGold} onClick={() => showToast('Demo: Dodavanje artikla')}>+ Dodaj artikal</button>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">
+                  {isVetOrGroomer ? 'Lijekovi, vakcine i potrošni materijal' : 'Lager boja, šampona i preparata'}
+                </h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
+                  Automatsko praćenje stanja i upozorenje kad količina padne ispod minimuma
+                </p>
               </div>
-              {lagerList.map(a => (
-                <div key={a.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div>
-                    <div style={{ fontWeight: a.low ? 600 : 400 }}>{a.name} {a.low && <span style={{ color: '#e07a7a', fontSize: '11px' }}>(niska zaliha)</span>}</div>
-                    <div style={{ color: muted, fontSize: '11px' }}>Min zaliha: {a.min}</div>
-                  </div>
-                  <span style={{ color: a.low ? '#e07a7a' : gold, fontWeight: 700 }}>{a.amount}</span>
-                </div>
-              ))}
+              <button
+                type="button"
+                onClick={() => showToast('Demo: Dodavanje artikla')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Dodaj artikal
+              </button>
             </div>
+
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                  <th className="py-3 px-5 sm:px-6 font-medium">Artikal</th>
+                  <th className="py-3 px-4 font-medium text-right">Min. zaliha</th>
+                  <th className="py-3 px-4 font-medium text-right">Stanje</th>
+                  <th className="py-3 px-5 sm:px-6 font-medium text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-sm">
+                {lagerList.map((a) => (
+                  <tr key={a.name} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="py-3.5 px-5 sm:px-6 font-medium text-[#f5f0e8]">{a.name}</td>
+                    <td className="py-3.5 px-4 text-right text-xs text-[#f5f0e8]/55 tabular-nums whitespace-nowrap">
+                      {a.min}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-semibold tabular-nums whitespace-nowrap text-[#f5f0e8]">
+                      {a.amount}
+                    </td>
+                    <td className="py-3.5 px-5 sm:px-6 text-right text-xs font-medium whitespace-nowrap">
+                      {a.low ? (
+                        <span className="text-red-400">Niska zaliha</span>
+                      ) : (
+                        <span className="text-emerald-400">Uredno</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )
       }
 
-      case 'termini':
+      case 'termini': {
+        const allTermini: TerminItem[] = [
+          {
+            time: '09:00',
+            client: 'Marko Petrović',
+            service: isVetOrGroomer ? 'Godišnji pregled (Rex)' : 'Šišanje',
+            status: 'Potvrđen',
+          },
+          {
+            time: '10:30',
+            client: 'Ivana Savić',
+            service: isVetOrGroomer ? 'Vakcinacija (Maza)' : 'Feniranje',
+            status: 'U toku',
+          },
+          {
+            time: '12:00',
+            client: 'Dejan Marković',
+            service: isVetOrGroomer ? 'Kontrola rane (Bobi)' : 'Bojenje izrastka',
+            status: 'Na čekanju',
+          },
+        ]
+
+        const filtered =
+          statusFilter === 'svi' ? allTermini : allTermini.filter((t) => t.status === statusFilter)
+
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <h3 style={{ fontSize: '15px', fontWeight: 500, marginBottom: '14px' }}>📅 Kalendar i raspored termina ({currentSalon.salonNaziv})</h3>
-              {[
-                { time: '09:00', client: 'Marko Petrović', service: isVetOrGroomer ? 'Godišnji pregled (Rex)' : 'Šišanje', status: 'potvrđen' },
-                { time: '10:30', client: 'Ivana Savić', service: isVetOrGroomer ? 'Vakcinacija (Maza)' : 'Feniranje', status: 'potvrđen' },
-                { time: '12:00', client: 'Dejan Marković', service: isVetOrGroomer ? 'Kontrola rane (Bobi)' : 'Bojenje izrastka', status: 'ceka' },
-              ].map(t => (
-                <div key={t.time + t.client} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '14px' }}>{t.time} · {t.client}</div>
-                    <div style={{ color: muted, fontSize: '12px' }}>{t.service}</div>
-                  </div>
-                  <span style={{ color: '#7ddf9a', fontSize: '11px', padding: '4px 10px', borderRadius: '20px', background: 'rgba(125,223,154,.1)' }}>
-                    {t.status}
-                  </span>
-                </div>
-              ))}
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">Kalendar i raspored termina</h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
+                  Pregled svih zakazanih termina sa filterom po statusu
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#080808] border border-white/[0.08]">
+                {(['svi', 'Potvrđen', 'U toku', 'Na čekanju'] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setStatusFilter(status)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      statusFilter === status
+                        ? 'bg-[#D4AF37] text-[#080808]'
+                        : 'text-[#f5f0e8]/65 hover:text-[#f5f0e8]'
+                    }`}
+                  >
+                    {status === 'svi' ? 'Svi' : status}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                  <th className="py-3 px-5 sm:px-6 font-medium">Vrijeme</th>
+                  <th className="py-3 px-4 font-medium">Klijent</th>
+                  <th className="py-3 px-4 font-medium">Usluga</th>
+                  <th className="py-3 px-5 sm:px-6 font-medium text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-sm">
+                {filtered.map((t) => (
+                  <tr key={t.time + t.client} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="py-3.5 px-5 sm:px-6 font-mono text-xs text-[#D4AF37] tabular-nums whitespace-nowrap">
+                      {t.time}
+                    </td>
+                    <td className="py-3.5 px-4 font-medium text-[#f5f0e8]">{t.client}</td>
+                    <td className="py-3.5 px-4 text-[#f5f0e8]/75">{t.service}</td>
+                    <td className="py-3.5 px-5 sm:px-6 text-right text-xs font-medium whitespace-nowrap">
+                      <span className={getStatusClass(t.status)}>{t.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )
+      }
 
       case 'recenzije':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <h3 style={{ fontSize: '15px', fontWeight: 500, marginBottom: '14px' }}>⭐ Recenzije i utisci klijenata (4.9 / 5.0) — {currentSalon.salonNaziv}</h3>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">Recenzije i utisci klijenata</h2>
+                <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
+                  Verifikovane ocjene klijenata koji su završili zakazani termin
+                </p>
+              </div>
+              <div className="text-sm font-semibold text-[#D4AF37] tabular-nums">
+                4.9 / 5.0 prosjek
+              </div>
+            </div>
+
+            <div className="divide-y divide-white/[0.06]">
               {[
-                { name: 'Ana M.', rating: 5, comment: 'Izuzetno stručno osoblje, sve pohvale za pristupačnost i brzinu.' },
-                { name: 'Stefan K.', rating: 5, comment: 'Online zakazivanje štedi mnogo vremena.' },
-              ].map(r => (
-                <div key={r.name} style={{ padding: '12px 0', borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                  <div style={{ color: gold, fontSize: '13px', marginBottom: '4px' }}>{'★'.repeat(r.rating)} <span style={{ color: muted, fontSize: '12px' }}>— {r.name}</span></div>
-                  <p style={{ fontSize: '13px', color: 'rgba(245,240,232,.7)', margin: 0 }}>{r.comment}</p>
+                {
+                  name: 'Ana M.',
+                  rating: 5,
+                  date: 'Prije 2 dana',
+                  comment: 'Izuzetno stručno osoblje, sve pohvale za pristupačnost i brzinu.',
+                },
+                {
+                  name: 'Stefan K.',
+                  rating: 5,
+                  date: 'Prije 5 dana',
+                  comment: 'Online zakazivanje štedi mnogo vremena, odmah vidiš slobodne sate.',
+                },
+              ].map((r) => (
+                <div key={r.name} className="px-5 py-4 sm:px-6 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-sm font-semibold text-[#f5f0e8]">{r.name}</span>
+                      <span className="text-xs font-medium text-[#D4AF37] tabular-nums">
+                        {r.rating}.0 / 5
+                      </span>
+                    </div>
+                    <span className="text-xs text-[#f5f0e8]/45">{r.date}</span>
+                  </div>
+                  <p className="text-sm text-[#f5f0e8]/75 m-0 leading-relaxed">{r.comment}</p>
                 </div>
               ))}
             </div>
@@ -405,20 +916,48 @@ export default function DemoDashboard() {
         )
 
       case 'stranica': {
-        const publicDemoUrl = typeof window !== 'undefined' ? `${window.location.origin}/${currentSalon.id}-demo` : `https://www.tvojizlog.app/${currentSalon.id}-demo`
+        const publicDemoUrl =
+          typeof window !== 'undefined'
+            ? `${window.location.origin}/${currentSalon.id}-demo`
+            : `https://www.tvojizlog.app/${currentSalon.id}-demo`
+
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <h3 style={{ fontSize: '15px', fontWeight: 500, marginBottom: '14px' }}>🔗 Javni izlog stranica ({currentSalon.salonNaziv})</h3>
-              <p style={{ fontSize: '12px', color: muted, marginBottom: '16px' }}>
-                Jedinstveni link koji vaši klijenti koriste za online zakazivanje termina i pregled usluga.
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl p-5 sm:p-6 space-y-5">
+            <div>
+              <h2 className="text-base font-semibold text-[#f5f0e8]">Javni izlog stranica</h2>
+              <p className="text-xs sm:text-sm text-[#f5f0e8]/60 mt-1">
+                Jedinstveni link koji vaši klijenti koriste za online zakazivanje termina i pregled cjenovnika bez preuzimanja aplikacije.
               </p>
-              <div style={{ background: 'rgba(212,175,55,.08)', border: `0.5px solid ${goldBorder}`, borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
-                <div style={{ fontSize: '11px', color: muted, marginBottom: '4px' }}>JAVNI LINK</div>
-                <div style={{ fontSize: '15px', color: gold, fontWeight: 600 }}>{publicDemoUrl}</div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 px-4 rounded-lg bg-[#080808] border border-white/[0.08]">
+              <div className="min-w-0">
+                <div className="text-[11px] uppercase tracking-wider text-[#f5f0e8]/45 mb-0.5">
+                  Javni link izloga
+                </div>
+                <div className="text-sm font-mono text-[#D4AF37] truncate">{publicDemoUrl}</div>
               </div>
-              <button style={btnGold} onClick={() => { navigator.clipboard.writeText(publicDemoUrl); showToast('Link kopiran!') }}>
-                Kopiraj link
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(publicDemoUrl)
+                  setCopiedLink(true)
+                  showToast('Link kopiran u međuspremnik')
+                  window.setTimeout(() => setCopiedLink(false), 2000)
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    Kopirano
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    Kopiraj link
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -427,13 +966,29 @@ export default function DemoDashboard() {
 
       case 'lojalnost':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={cardStyle}>
-              <h3 style={{ fontSize: '15px', fontWeight: 500, marginBottom: '14px' }}>🎁 Program lojalnosti ({currentSalon.salonNaziv})</h3>
-              <p style={{ fontSize: '12px', color: muted, lineHeight: 1.55, marginBottom: '16px' }}>
-                Svaki <strong style={{ color: text }}>5. dolazak</strong> donosi popust od <strong style={{ color: gold }}>15%</strong>.
-              </p>
-              <div style={{ fontSize: '13px', color: '#7ddf9a' }}>✓ Program lojalnosti aktivan.</div>
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#f5f0e8]">Program lojalnosti</h2>
+              <span className="text-xs font-medium text-emerald-400">Aktivan</span>
+            </div>
+            <p className="text-sm text-[#f5f0e8]/75 leading-relaxed m-0">
+              Automatsko nagrađivanje stalnih klijenata: svaki{' '}
+              <strong className="text-[#f5f0e8]">5. dolazak</strong> donosi popust od{' '}
+              <strong className="text-[#D4AF37] tabular-nums">15%</strong> na odabranu uslugu.
+            </p>
+            <div className="pt-3 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <div className="text-[#f5f0e8]/45 mb-1">Prag za nagradu</div>
+                <div className="text-sm font-semibold text-[#f5f0e8] tabular-nums">5 posjeta</div>
+              </div>
+              <div>
+                <div className="text-[#f5f0e8]/45 mb-1">Vrijednost popusta</div>
+                <div className="text-sm font-semibold text-[#D4AF37] tabular-nums">15%</div>
+              </div>
+              <div>
+                <div className="text-[#f5f0e8]/45 mb-1">Učlanjenih klijenata</div>
+                <div className="text-sm font-semibold text-[#f5f0e8] tabular-nums">142</div>
+              </div>
             </div>
           </div>
         )
@@ -444,136 +999,172 @@ export default function DemoDashboard() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0a0a', color: text, fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <style>{`
-        .nav-item {
-          cursor: pointer !important;
-          display: flex !important;
-          align-items: center !important;
-          gap: 10px !important;
-          padding: 10px 14px !important;
-          border-radius: 10px !important;
-          transition: all .2s !important;
-          font-size: 14px !important;
-          color: rgba(245,240,232,.5) !important;
-          border: 0.5px solid transparent !important;
-          user-select: none !important;
-          pointer-events: auto !important;
-        }
-        .nav-item:hover {
-          background: rgba(212,175,55,.06) !important;
-          color: rgba(245,240,232,.8) !important;
-        }
-        .nav-item.active {
-          background: rgba(212,175,55,.12) !important;
-          color: #d4af37 !important;
-          border-color: rgba(212,175,55,.2) !important;
-        }
-        .djel-btn {
-          cursor: pointer !important;
-          padding: 8px 14px !important;
-          border-radius: 8px !important;
-          font-size: 13px !important;
-          font-weight: 600 !important;
-          transition: all .2s !important;
-          border: 0.5px solid rgba(212,175,55,.2) !important;
-          background: #161616 !important;
-          color: rgba(245,240,232,.7) !important;
-          user-select: none !important;
-          pointer-events: auto !important;
-        }
-        .djel-btn:hover {
-          border-color: #d4af37 !important;
-          color: #f5f0e8 !important;
-          background: rgba(212,175,55,.08) !important;
-        }
-        .djel-btn.active {
-          background: linear-gradient(135deg,#d4af37,#b8960c) !important;
-          color: #0a0a0a !important;
-          border-color: transparent !important;
-          box-shadow: 0 4px 15px rgba(212,175,55,.3) !important;
-        }
-      `}</style>
-
-      {/* Top navbar */}
-      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: `0.5px solid ${goldBorder}`, background: 'rgba(10,10,10,.97)', position: 'relative', zIndex: 50, flexWrap: 'wrap', gap: '16px' }}>
-        <Link href="/" style={{ textDecoration: 'none' }}>
+    <div className="min-h-screen bg-[#080808] text-[#f5f0e8] flex flex-col">
+      {/* Clean 3-Zone Top Bar Contract */}
+      <header className="sticky top-0 z-50 h-16 px-4 sm:px-6 border-b border-white/[0.08] bg-[#080808]/95 backdrop-blur-md flex items-center justify-between gap-6">
+        <Link href="/" className="whitespace-nowrap shrink-0">
           <BrandLogo variant="nav" />
         </Link>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {DJELATNOSTI_DEMO.map(d => (
-              <button
-                key={d.id}
-                type="button"
-                className={`djel-btn${djelatnost === d.id ? ' active' : ''}`}
-                onClick={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  setDjelatnost(d.id)
-                  setAktivan('pregled')
-                }}
-              >
-                {d.icon} {d.naziv}
-              </button>
-            ))}
-          </div>
-          <Link href="/registracija" style={{ background: `linear-gradient(135deg,${gold},#b8960c)`, color: '#0a0a0a', padding: '10px 20px', borderRadius: '999px', fontWeight: 700, textDecoration: 'none', fontSize: '13px' }}>
-            Kreiraj svoj salon
+
+        <nav
+          aria-label="Navigacija demo okruženja"
+          className="hidden md:flex items-center gap-6 text-sm text-[#f5f0e8]/65"
+        >
+          <Link href="/" className="hover:text-[#D4AF37] transition-colors whitespace-nowrap shrink-0">
+            Početna
+          </Link>
+          <Link href="/#cijene" className="hover:text-[#D4AF37] transition-colors whitespace-nowrap shrink-0">
+            Cijene
+          </Link>
+          <Link href="/blog" className="hover:text-[#D4AF37] transition-colors whitespace-nowrap shrink-0">
+            Vodiči
+          </Link>
+          <Link href="/login" className="hover:text-[#D4AF37] transition-colors whitespace-nowrap shrink-0">
+            Prijava
+          </Link>
+        </nav>
+
+        <div className="flex items-center shrink-0">
+          <Link
+            href="/registracija"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors whitespace-nowrap shrink-0"
+          >
+            Pokreni besplatno
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </div>
-      </nav>
+      </header>
 
-      {/* Main layout */}
-      <div style={{ display: 'flex', flex: 1, minHeight: 'calc(100vh - 70px)' }}>
-        <aside style={{ width: '260px', borderRight: `0.5px solid ${goldBorder}`, padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0, background: '#0d0d0d' }}>
-          <div style={{ padding: '10px 14px', marginBottom: '10px' }}>
-            <div style={{ color: gold, fontSize: '16px', fontWeight: 700 }}>{currentSalon.salonNaziv}</div>
-            <div style={{ color: muted, fontSize: '11px', marginTop: '4px' }}>📍 {currentSalon.grad} · {isVetOrGroomer ? 'Veterinarski / Pet Modul' : 'Salon Modul'}</div>
-          </div>
-          {navItems.map(item => (
-            <div
-              key={item.id}
-              role="button"
-              tabIndex={0}
-              className={`nav-item${aktivan === item.id ? ' active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setAktivan(item.id)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  setAktivan(item.id)
-                }
-              }}
-            >
-              <span style={{ fontSize: '16px' }}>{item.icon}</span>
-              <span>{item.label}</span>
+      {/* Workspace Body */}
+      <div className="flex-1 flex flex-col lg:flex-row">
+        {/* Sidebar Navigation (desktop vertical / mobile compact bar) */}
+        <aside className="lg:w-[252px] border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#0B0B0B] shrink-0">
+          <div className="px-4 py-4 border-b border-white/[0.08]">
+            <div className="text-sm font-semibold text-[#f5f0e8] truncate">
+              {currentSalon.salonNaziv}
             </div>
-          ))}
+            <div className="text-xs text-[#f5f0e8]/50 mt-0.5 truncate">
+              {currentSalon.grad} · {isVetOrGroomer ? 'Veterinarski / Pet modul' : 'Salon modul'}
+            </div>
+          </div>
+
+          <nav
+            aria-label="Sekcije demo panela"
+            className="flex lg:flex-col gap-1 p-2.5 overflow-x-auto lg:overflow-x-visible"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon
+              const isActive = aktivan === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setAktivan(item.id)}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 text-left ${
+                    isActive
+                      ? 'bg-[#D4AF37]/12 text-[#D4AF37] border border-[#D4AF37]/25'
+                      : 'text-[#f5f0e8]/65 hover:text-[#f5f0e8] hover:bg-white/[0.04] border border-transparent'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
+          </nav>
         </aside>
 
-        <main style={{ flex: 1, padding: '28px', minWidth: 0, background: '#0a0a0a' }}>
-          <div style={{ background: 'rgba(212,175,55,.08)', border: `0.5px solid ${goldBorder}`, borderRadius: '10px', padding: '12px 16px', marginBottom: '20px', fontSize: '13px', color: gold, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span>🔒 Demo režim: Prikaz za djelatnost <strong style={{ color: text }}>{currentSalon.naziv}</strong> ({currentSalon.salonNaziv}). {isVetOrGroomer ? 'Uključuje kartone ljubimaca, alergije, posjete i zakonske rokove čuvanja.' : 'Uključuje kartone klijenata i formule boja.'}</span>
-            <Link href="/registracija" style={{ color: gold, fontWeight: 700, textDecoration: 'underline' }}>Pokreni besplatno →</Link>
+        {/* Main Viewport */}
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-8 sm:py-8">
+          <div className="max-w-[1160px] mx-auto space-y-6">
+            {/* Workspace Header + Industry Segmented Switcher */}
+            <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-5 border-b border-white/[0.08]">
+              <div>
+                <div className="text-xs text-[#f5f0e8]/50 mb-1.5">
+                  Demo radna tabla / <span className="text-[#D4AF37]">{currentSalon.naziv}</span>
+                </div>
+                <h1
+                  className="text-2xl sm:text-3xl font-bold text-[#f5f0e8] tracking-tight"
+                  style={{ fontFamily: 'Georgia, serif' }}
+                >
+                  {activeNav.label}
+                </h1>
+                <p className="text-xs sm:text-sm text-[#f5f0e8]/60 mt-1">
+                  {currentSalon.desc}
+                </p>
+              </div>
+
+              {/* 4-Vertical Segmented Control */}
+              <div
+                role="tablist"
+                aria-label="Izbor djelatnosti za demo prikaz"
+                className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#111111] border border-white/[0.08] self-start xl:self-auto"
+              >
+                {DJELATNOSTI_DEMO.map((d) => {
+                  const selected = djelatnost === d.id
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setDjelatnostOverride(d.id)
+                        setAktivan('pregled')
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        selected
+                          ? 'bg-[#D4AF37] text-[#080808] font-semibold'
+                          : 'text-[#f5f0e8]/65 hover:text-[#f5f0e8]'
+                      }`}
+                    >
+                      {d.kratkiNaziv}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Quiet Contextual Demo Notice */}
+            <div className="flex flex-wrap items-center justify-between gap-3 py-2.5 px-4 rounded-xl bg-[#111111] border border-white/[0.08] text-xs text-[#f5f0e8]/70">
+              <span>
+                Interaktivni demo prikaz za{' '}
+                <strong className="text-[#f5f0e8] font-medium">{currentSalon.salonNaziv}</strong> —{' '}
+                {isVetOrGroomer
+                  ? 'uključuje kartone ljubimaca, alergije, kliničke posjete i zakonske rokove čuvanja.'
+                  : 'uključuje kartone klijenata, formule boja, smjene i zalihe.'}
+              </span>
+              <Link
+                href="/registracija"
+                className="font-semibold text-[#D4AF37] hover:underline whitespace-nowrap shrink-0"
+              >
+                Kreiraj svoj izlog →
+              </Link>
+            </div>
+
+            {/* Active View Content */}
+            {renderContent()}
           </div>
-
-          <h2 style={{ margin: '0 0 20px', fontSize: '20px', fontWeight: 600 }}>
-            {navItems.find(n => n.id === aktivan)?.icon} {navItems.find(n => n.id === aktivan)?.label}
-          </h2>
-
-          {renderContent()}
         </main>
       </div>
 
-      {/* Toast notification */}
+      {/* Subtle Toast Feedback */}
       {toastShow && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, background: '#1a1a1a', border: `0.5px solid ${goldBorder}`, borderRadius: 12, padding: '12px 20px', fontSize: 13, color: gold, zIndex: 9999, boxShadow: '0 8px 30px rgba(0,0,0,0.5)' }}>
-          🔒 {toast}
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-[#141414] border border-[#D4AF37]/30 text-xs sm:text-sm font-medium text-[#f5f0e8] shadow-xl"
+        >
+          {toast}
         </div>
       )}
     </div>
+  )
+}
+
+export default function DemoDashboard() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#080808]" />}>
+      <DemoDashboardInner />
+    </Suspense>
   )
 }
