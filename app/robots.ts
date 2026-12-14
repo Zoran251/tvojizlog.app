@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: ['/', '/frizer', '/kozmetika', '/grumer', '/veterinar'],
+      allow: ['/', '/blog', '/frizer', '/kozmetika', '/grumer', '/veterinar'],
       disallow: ['/dashboard', '/api', '/kupac', '/auth', '/admin', '/salon/'],
     },
     sitemap: `${baseUrl}/sitemap.xml`,

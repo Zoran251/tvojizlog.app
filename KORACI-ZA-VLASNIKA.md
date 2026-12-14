@@ -62,5 +62,5 @@ Kod vašeg mail provajdera (npr. Resend / SMTP):
 ---
 
 ## 8. Ažuriranje eksternih linkova
-1. Ažurirajte link na Instagramu, Facebooku, LinkedInu i Google Business profilu da vode na `https://tvojizlog.app`.
-2. Ponovo preuzmite i odštampajte QR kodove iz dashboarda salona (automatski koriste novi domen i format kratkih linkova `https://tvojizlog.app/<slug>`).
+1. Ažurirajte link na Instagramu, Facebooku, LinkedInu i Google Business profilu da vode na `https://www.tvojizlog.app`.
+2. Ponovo preuzmite i odštampajte QR kodove iz dashboarda salona (automatski koriste novi domen i format kratkih linkova `https://www.tvojizlog.app/<slug>`).

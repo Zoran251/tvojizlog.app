@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
 import { CANONICAL_SITE_URL } from '@/lib/public-site-url'
+import { BLOG_POSTS } from '@/lib/blog-posts'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,6 +14,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: 'daily',
       priority: 1.0,
+    },
+    {
+      url: `${baseUrl}/blog`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
+      priority: 0.9,
     },
     {
       url: `${baseUrl}/demo`,
@@ -58,6 +65,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ]
 
+  const blogEntries: MetadataRoute.Sitemap = BLOG_POSTS.map((post) => ({
+    url: `${baseUrl}/blog/${post.slug}`,
+    lastModified: new Date(post.updatedAt),
+    changeFrequency: 'monthly',
+    priority: 0.85,
+  }))
+
   const salonEntries: MetadataRoute.Sitemap = []
 
   if (hasServiceRoleKey()) {
@@ -84,5 +98,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
-  return [...staticEntries, ...salonEntries]
+  return [...staticEntries, ...blogEntries, ...salonEntries]
 }

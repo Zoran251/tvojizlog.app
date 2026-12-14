@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { BrandLogo } from '@/components/brand-logo'
 
@@ -46,6 +46,14 @@ export default function DemoDashboard() {
   const [aktivan, setAktivan] = useState('pregled')
   const [toast, setToast] = useState('')
   const [toastShow, setToastShow] = useState(false)
+
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('djelatnost')
+    if (param && DJELATNOSTI_DEMO.some((d) => d.id === param)) {
+      setDjelatnost(param)
+      setAktivan('pregled')
+    }
+  }, [])
 
   function showToast(msg: string) {
     setToast(msg)
@@ -397,7 +405,7 @@ export default function DemoDashboard() {
         )
 
       case 'stranica': {
-        const publicDemoUrl = typeof window !== 'undefined' ? `${window.location.origin}/${currentSalon.id}-demo` : `https://tvojizlog.app/${currentSalon.id}-demo`
+        const publicDemoUrl = typeof window !== 'undefined' ? `${window.location.origin}/${currentSalon.id}-demo` : `https://www.tvojizlog.app/${currentSalon.id}-demo`
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={cardStyle}>
