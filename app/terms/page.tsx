@@ -35,22 +35,29 @@ export default function TermsPage() {
       <style>{`
         @keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
         a:hover{color:#d4af37}
+        .legal-card{overflow-wrap:anywhere}
+        @media(max-width:768px){
+          .legal-nav{padding:14px 16px!important;gap:10px;flex-wrap:wrap}
+          .legal-nav-link{font-size:12px!important}
+          .legal-wrap{padding:28px 14px 64px!important}
+          .legal-card{padding:20px 16px!important;border-radius:16px!important}
+        }
       `}</style>
 
-      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
+      <nav className="legal-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
         <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
-        <Link href="/" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>← Nazad na početnu</Link>
+        <Link href="/" className="legal-nav-link" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none', whiteSpace: 'nowrap' }}>← Nazad na početnu</Link>
       </nav>
 
-      <div style={{ maxWidth: '800px', margin: '0 auto', padding: '60px 24px 100px' }}>
+      <div className="legal-wrap" style={{ maxWidth: '800px', margin: '0 auto', padding: '60px 24px 100px' }}>
         <h1 style={{ fontSize: 'clamp(28px,5vw,44px)', fontWeight: 700, fontFamily: 'Georgia,serif', color: '#f5f0e8', marginBottom: '8px' }}>
           Uslovi korištenja
         </h1>
-        <p style={{ color: 'rgba(245,240,232,0.4)', marginBottom: '40px', fontSize: '15px' }}>
+        <p style={{ color: 'rgba(245,240,232,0.4)', marginBottom: '36px', fontSize: '15px' }}>
           Zadnje ažuriranje: 25. august 2026.
         </p>
 
-        <div style={{ background: '#111', border: '0.5px solid rgba(212,175,55,.15)', borderRadius: '20px', padding: '48px' }}>
+        <div className="legal-card" style={{ background: '#111', border: '0.5px solid rgba(212,175,55,.15)', borderRadius: '20px', padding: 'clamp(20px, 5vw, 48px)' }}>
           <Section title="1. Uvod i prihvaćanje uslova">
             <p>
               Dobrodošli u Tvoj Izlog (&quot;mi&quot;, &quot;naš&quot;, &quot;aplikacija&quot;). Koristeći našu aplikaciju i usluge, prihvaćate ove Uslove korištenja (&quot;Uslovi&quot;). Molimo vas da ih pažljivo pročitate.

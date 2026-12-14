@@ -120,10 +120,17 @@ export default function ZaboravljenaLozinkaPage() {
         input:focus{border-color:rgba(212,175,55,.6)}
         .reset-btn{width:100%;padding:16px;border-radius:16px;background:linear-gradient(135deg,#d4af37,#b8960c);color:#0a0a0a;font-size:16px;font-weight:600;cursor:pointer;border:none;font-family:sans-serif;transition:opacity .3s}
         .reset-btn:disabled{opacity:.6;cursor:not-allowed}
-        @media(max-width:768px){.reset-card{padding:28px 20px!important}}
+        @media(max-width:768px){
+          .auth-nav{padding:14px 16px!important;gap:10px;flex-wrap:wrap}
+          .auth-nav-link{font-size:12px!important}
+          .auth-wrap{padding:20px 14px!important}
+          .reset-card{padding:24px 18px!important;border-radius:18px!important}
+          input{font-size:16px!important}
+        }
       `}</style>
 
       <nav
+        className="auth-nav"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -139,12 +146,12 @@ export default function ZaboravljenaLozinkaPage() {
         <Link href="/" style={{ textDecoration: 'none' }}>
           <BrandLogo variant="nav" />
         </Link>
-        <Link href="/login" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>
+        <Link href="/login" className="auth-nav-link" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
           ← Nazad na prijavu
         </Link>
       </nav>
 
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div className="auth-wrap" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <div
           className="reset-card"
           style={{

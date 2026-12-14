@@ -62,9 +62,17 @@ export default function PrivacyPage() {
       <style>{`
         @keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
         a:hover{color:#d4af37}
+        .legal-card{overflow-wrap:anywhere}
+        @media(max-width:768px){
+          .legal-nav{padding:14px 16px!important;gap:10px;flex-wrap:wrap}
+          .legal-nav-link{font-size:12px!important}
+          .legal-wrap{padding:28px 14px 64px!important}
+          .legal-card{padding:20px 16px!important;border-radius:16px!important}
+        }
       `}</style>
 
       <nav
+        className="legal-nav"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -80,12 +88,12 @@ export default function PrivacyPage() {
         <Link href="/" style={{ textDecoration: 'none' }}>
           <BrandLogo variant="nav" />
         </Link>
-        <Link href="/" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>
+        <Link href="/" className="legal-nav-link" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none', whiteSpace: 'nowrap' }}>
           ← Nazad na početnu
         </Link>
       </nav>
 
-      <div style={{ maxWidth: '820px', margin: '0 auto', padding: '60px 24px 100px' }}>
+      <div className="legal-wrap" style={{ maxWidth: '820px', margin: '0 auto', padding: '60px 24px 100px' }}>
         <h1
           style={{
             fontSize: 'clamp(28px,5vw,44px)',
@@ -102,11 +110,12 @@ export default function PrivacyPage() {
         </p>
 
         <div
+          className="legal-card"
           style={{
             background: '#111',
             border: '0.5px solid rgba(212,175,55,.15)',
             borderRadius: '20px',
-            padding: 'clamp(24px, 5vw, 48px)',
+            padding: 'clamp(20px, 5vw, 48px)',
           }}
         >
           <Section title="1. Operator platforme i teritorijalna primjena">

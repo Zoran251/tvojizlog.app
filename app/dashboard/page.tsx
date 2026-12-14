@@ -160,6 +160,7 @@ export default function Dashboard() {
   const [notifMenuOpen, setNotifMenuOpen] = useState(false)
   const [notifStarijeOtvoreno, setNotifStarijeOtvoreno] = useState(false)
   const notifMenuRef = useRef<HTMLDivElement>(null)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [crnaLista, setCrnaLista] = useState<CrnaListaRow[]>([])
   const [crnaRučnoTelefon, setCrnaRučnoTelefon] = useState('')
   const [crnaRučnoIme, setCrnaRučnoIme] = useState('')
@@ -2329,7 +2330,7 @@ export default function Dashboard() {
       {showPasswordModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}
           onClick={(e) => { if (e.target === e.currentTarget) setShowPasswordModal(false) }}>
-          <div style={{ ...cardStyle, maxWidth: '420px', width: '100%' }}>
+          <div className="dash-modal-card" style={{ ...cardStyle, maxWidth: '420px', width: '100%' }}>
             <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '16px' }}>Promjena lozinke</h3>
             {passwordGreska && (
               <div style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.3)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#ff6b6b', marginBottom: '12px' }}>{passwordGreska}</div>
@@ -2562,7 +2563,7 @@ export default function Dashboard() {
         {/* Forma za novu sliku */}
         {showNovaGalSlika ? (
           <div style={{ background: '#1e1e1e', borderRadius: '10px', padding: '14px' }}>
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <div
                 onClick={() => galerijaSlikaInputRef.current?.click()}
                 style={{ width: '90px', height: '60px', borderRadius: '8px', overflow: 'hidden', border: `0.5px solid ${goldBorder}`, background: goldFaint, flexShrink: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -2573,7 +2574,7 @@ export default function Dashboard() {
                   <span style={{ fontSize: '22px', color: 'rgba(212,175,55,.3)' }}>📷</span>
                 )}
               </div>
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ flex: 1, minWidth: '180px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <input style={inputStyle} placeholder="Opis (opciono)" value={novaGalSlika.opis} onChange={(e) => setNovaGalSlika(prev => ({ ...prev, opis: e.target.value }))} />
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button type="button" style={{ ...btnGold, padding: '8px 14px', fontSize: '12px' }} disabled={!novaGalSlika.url} onClick={async () => {
@@ -2826,7 +2827,7 @@ export default function Dashboard() {
                 {novaUslugaLager.map((item, idx) => {
                   const selected = lager.find((l) => l.id === item.lager_id)
                   return (
-                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'minmax(160px,1fr) minmax(100px,140px) auto', gap: '8px', alignItems: 'end' }}>
+                    <div key={idx} className="dash-lager-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(160px,1fr) minmax(100px,140px) auto', gap: '8px', alignItems: 'end' }}>
                       <div>
                         <label style={labelStyle}>ARTIKAL</label>
                         <select
@@ -3251,7 +3252,7 @@ export default function Dashboard() {
               >
                 + Ručni unos termina
               </button>
-              <div style={{ minWidth: 190 }}>
+              <div style={{ minWidth: 0, flex: '1 1 170px' }}>
                 <label style={labelStyle}>IZABERI DATUM</label>
                 <input
                   style={inputStyle}
@@ -3334,7 +3335,7 @@ export default function Dashboard() {
                       background: 'rgba(255,255,255,.018)',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 220, flex: '1 1 260px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 220px' }}>
                       <div style={{ width: '52px', minHeight: '52px', background: goldFaint, borderRadius: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: gold, textAlign: 'center' }}>
                         <span style={{ fontSize: '13px', fontWeight: 700 }}>{terminVrijeme}</span>
                         <span style={{ fontSize: '9px', color: muted, marginTop: 2 }}>{terminDatum}</span>
@@ -3539,21 +3540,30 @@ export default function Dashboard() {
         .nav-item{cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;transition:all .2s;font-size:14px;color:rgba(245,240,232,.5);border:0.5px solid transparent}
         .nav-item:hover{background:rgba(212,175,55,.06);color:rgba(245,240,232,.8)}
         .nav-item.active{background:rgba(212,175,55,.12);color:#d4af37;border-color:rgba(212,175,55,.2)}
-        .tab-item{cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;flex:1;font-size:9px;color:rgba(245,240,232,.4);transition:color .2s;text-align:center}
-        .tab-item.active{color:#d4af37}
-        @media(min-width:769px){.mobile-tabs{display:none!important}}
+        .tab-item{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;flex:1;min-height:48px;font-size:10px;color:rgba(245,240,232,.55);transition:color .2s;text-align:center;background:none;border:none;font-family:sans-serif}
+        .tab-item.active{color:#d4af37;font-weight:600}
+        @media(min-width:769px){.mobile-tabs,.dash-mobile-more-backdrop,.dash-mobile-more-sheet{display:none!important}}
         @media(max-width:768px){
           .sidebar{display:none!important}
           .mobile-tabs{display:flex!important}
-          .dash-content{padding:16px!important;padding-bottom:90px!important}
+          .dash-nav{padding:10px 14px!important;gap:8px}
+          .dash-nav-right{gap:8px!important}
+          .dash-nav-salon-name{display:none!important}
+          .dash-notif-dropdown{position:fixed!important;left:12px!important;right:12px!important;top:62px!important;width:auto!important;max-height:70vh!important}
+          .dash-content{padding:14px!important;padding-bottom:92px!important}
+          .dash-modal-card{padding:18px 16px!important}
+          input,select,textarea{font-size:16px!important}
+        }
+        @media(max-width:640px){
+          .dash-lager-row{grid-template-columns:1fr!important}
         }
       `}</style>
 
-      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
-        <Link href="/" style={{ textDecoration: 'none' }}>
+      <nav className="dash-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
+        <Link href="/" style={{ textDecoration: 'none', minWidth: 0 }}>
           <BrandLogo variant="nav" />
         </Link>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="dash-nav-right" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
           {isPlatformAdmin && (
             <Link href="/admin" style={{ width: '36px', height: '36px', borderRadius: '50%', border: `0.5px solid ${goldBorder}`, background: '#111', color: muted, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontSize: '16px' }} title="Admin panel">
               ⚙
@@ -3608,6 +3618,7 @@ export default function Dashboard() {
             {notifMenuOpen && (
               <div
                 role="menu"
+                className="dash-notif-dropdown"
                 style={{
                   position: 'absolute',
                   top: 'calc(100% + 8px)',
@@ -3732,7 +3743,7 @@ export default function Dashboard() {
             // eslint-disable-next-line @next/next/no-img-element -- mali logo u headeru
             <img src={profil.logo} alt="logo" style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }} />
           )}
-          <span style={{ fontSize: '13px', color: muted }}>{salon?.naziv}</span>
+          <span className="dash-nav-salon-name" style={{ fontSize: '13px', color: muted }}>{salon?.naziv}</span>
           <div style={{ width: '36px', height: '36px', background: `linear-gradient(135deg,${gold},#b8960c)`, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600, color: '#0a0a0a', cursor: 'pointer', flexShrink: 0 }}>
             {salon?.naziv?.charAt(0)}
           </div>
@@ -3803,6 +3814,7 @@ export default function Dashboard() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="rucni-termin-title"
+            className="dash-modal-card"
             style={{
               ...cardStyle,
               maxWidth: '500px',
@@ -4028,6 +4040,7 @@ export default function Dashboard() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-usluga-title"
+            className="dash-modal-card"
             style={{
               ...cardStyle,
               maxWidth: '560px',
@@ -4246,7 +4259,7 @@ export default function Dashboard() {
                   {editUslugaLager.map((item, idx) => {
                     const selected = lager.find((l) => l.id === item.lager_id)
                     return (
-                      <div key={idx} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px,1fr) minmax(90px,130px) auto', gap: '8px', alignItems: 'end' }}>
+                      <div key={idx} className="dash-lager-row" style={{ display: 'grid', gridTemplateColumns: 'minmax(150px,1fr) minmax(90px,130px) auto', gap: '8px', alignItems: 'end' }}>
                         <div>
                           <label style={labelStyle}>ARTIKAL</label>
                           <select
@@ -4313,13 +4326,147 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="mobile-tabs" style={{ display: 'none', position: 'fixed', bottom: 0, left: 0, right: 0, background: '#111', borderTop: '0.5px solid rgba(212,175,55,.2)', zIndex: 100, padding: '4px 0' }}>
-        {navItems.map(item => (
-          <div key={item.id} className={`tab-item${aktivan === item.id ? ' active' : ''}`} onClick={() => setAktivan(item.id)}>
-            <span style={{ fontSize: '18px' }}>{item.icon}</span>
-            <span>{item.label}</span>
+      {mobileMoreOpen && (
+        <>
+          <div
+            className="dash-mobile-more-backdrop"
+            onClick={() => setMobileMoreOpen(false)}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.62)', zIndex: 190 }}
+          />
+          <div
+            className="dash-mobile-more-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Dodatna navigacija"
+            style={{
+              position: 'fixed',
+              left: 0,
+              right: 0,
+              bottom: 'calc(56px + env(safe-area-inset-bottom, 0px))',
+              background: '#141414',
+              borderTop: '0.5px solid rgba(212,175,55,.28)',
+              borderTopLeftRadius: '18px',
+              borderTopRightRadius: '18px',
+              padding: '16px 16px 18px',
+              zIndex: 195,
+              boxShadow: '0 -16px 40px rgba(0,0,0,.6)',
+              maxHeight: '72vh',
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: gold, letterSpacing: '0.08em' }}>OSTALE SEKCIJE</span>
+              <button
+                type="button"
+                onClick={() => setMobileMoreOpen(false)}
+                style={{ ...btnOutline, padding: '6px 12px', fontSize: '12px' }}
+              >
+                Zatvori
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginBottom: '14px' }}>
+              {navItems
+                .filter((item) => !['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
+                .map((item) => {
+                  const active = aktivan === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setAktivan(item.id)
+                        setMobileMoreOpen(false)
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '12px',
+                        borderRadius: '12px',
+                        border: `0.5px solid ${active ? gold : goldBorder}`,
+                        background: active ? 'rgba(212,175,55,.14)' : '#1c1c1c',
+                        color: active ? gold : text,
+                        fontSize: '13px',
+                        fontWeight: active ? 600 : 400,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        fontFamily: 'sans-serif',
+                        minHeight: '44px',
+                      }}
+                    >
+                      <span style={{ fontSize: '16px' }}>{item.icon}</span>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+                    </button>
+                  )
+                })}
+            </div>
+            <div style={{ padding: '12px 14px', borderRadius: '12px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.18)', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: '10px', color: muted }}>PLAN</div>
+                <div style={{ fontSize: '13px', color: gold, fontWeight: 500 }}>Pro · 29,99 €/mj</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMoreOpen(false)
+                  void handleOdjava()
+                }}
+                style={{
+                  ...btnOutline,
+                  padding: '9px 14px',
+                  fontSize: '12px',
+                  color: '#ff8a8a',
+                  borderColor: 'rgba(220,80,80,.35)',
+                }}
+              >
+                Odjavi se
+              </button>
+            </div>
           </div>
-        ))}
+        </>
+      )}
+
+      <div
+        className="mobile-tabs"
+        style={{
+          display: 'none',
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          background: 'rgba(14,14,14,.98)',
+          backdropFilter: 'blur(12px)',
+          borderTop: '0.5px solid rgba(212,175,55,.22)',
+          zIndex: 200,
+          paddingTop: '4px',
+          paddingBottom: 'max(6px, env(safe-area-inset-bottom, 0px))',
+        }}
+      >
+        {navItems
+          .filter((item) => ['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
+          .map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`tab-item${aktivan === item.id && !mobileMoreOpen ? ' active' : ''}`}
+              onClick={() => {
+                setAktivan(item.id)
+                setMobileMoreOpen(false)
+              }}
+            >
+              <span style={{ fontSize: '17px', lineHeight: 1 }}>{item.icon}</span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        <button
+          type="button"
+          className={`tab-item${mobileMoreOpen || !['pregled', 'termini', 'usluge', 'lager'].includes(aktivan) ? ' active' : ''}`}
+          onClick={() => setMobileMoreOpen((o) => !o)}
+          aria-expanded={mobileMoreOpen}
+        >
+          <span style={{ fontSize: '17px', lineHeight: 1 }}>☰</span>
+          <span>Više</span>
+        </button>
       </div>
     </div>
   )

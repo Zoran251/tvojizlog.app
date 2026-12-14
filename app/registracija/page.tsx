@@ -373,15 +373,25 @@ function RegistracijaForm() {
         .submit-btn{width:100%;padding:16px;border-radius:16px;background:linear-gradient(135deg,#d4af37,#b8960c);color:#0a0a0a;font-size:16px;font-weight:600;cursor:pointer;border:none;font-family:sans-serif;transition:opacity .3s}
         .submit-btn:disabled{opacity:.6;cursor:not-allowed}
         .back-btn{background:none;border:0.5px solid rgba(245,240,232,.15);color:rgba(245,240,232,.5);padding:14px;border-radius:16px;cursor:pointer;font-size:14px;font-family:sans-serif;width:100%}
-        @media(max-width:768px){.reg-card{padding:28px 20px!important;margin:16px!important}}
+        @media(max-width:768px){
+          .auth-nav{padding:14px 16px!important;gap:10px;flex-wrap:wrap}
+          .auth-nav-link{font-size:12px!important}
+          .auth-wrap{padding:20px 14px!important}
+          .reg-card{padding:24px 18px!important;margin:0!important;border-radius:18px!important}
+          .reg-card h1{font-size:22px!important}
+          input,select,textarea{font-size:16px!important}
+        }
+        @media(max-width:400px){
+          .auth-tip-grid,.auth-phone-grid{grid-template-columns:1fr!important}
+        }
       `}</style>
 
-      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
+      <nav className="auth-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
         <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
-        <Link href="/login" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>Već imam nalog <span style={{ color: '#d4af37' }}>→</span></Link>
+        <Link href="/login" className="auth-nav-link" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none', whiteSpace: 'nowrap' }}>Već imam nalog <span style={{ color: '#d4af37' }}>→</span></Link>
       </nav>
 
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div className="auth-wrap" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <div className="reg-card" style={{ width: '100%', maxWidth: '480px', background: '#111', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '24px', padding: '40px', animation: 'fadeUp .6s ease' }}>
 
           {korak < 3 && (
@@ -425,7 +435,7 @@ function RegistracijaForm() {
                   </button>
                 </div>
               )}
-              <div role="group" aria-label="Tipovi salona" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '28px' }}>
+              <div role="group" aria-label="Tipovi salona" className="auth-tip-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '28px' }}>
                 {tipovi.map(t => (
                   <button
                     type="button"
@@ -518,7 +528,7 @@ function RegistracijaForm() {
                     Ako si došao preko linka sa kodom, polje je već popunjeno. Poslije tri nova salona koja se registruju preko tvog koda, godišnja pretplata je {Math.round(299 * 0.85)} € umjesto 299 €.
                   </p>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="auth-phone-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
                     <label style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', display: 'block', marginBottom: '6px', letterSpacing: '.3px' }}>TELEFON</label>
                     <input name="telefon" placeholder="+381 60 000 000" value={forma.telefon} onChange={handleChange} />

@@ -628,12 +628,12 @@ export default function AdminPage() {
 
   return (
     <div style={{ background: '#0a0a0a', minHeight: '100vh', color: text, fontFamily: 'sans-serif' }}>
-      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: `0.5px solid ${goldBorder}`, background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <nav className="admin-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: `0.5px solid ${goldBorder}`, background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100, gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
           <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
-          <span style={{ fontSize: '13px', color: muted }}>Admin panel</span>
+          <span className="admin-subtitle" style={{ fontSize: '13px', color: muted }}>Admin panel</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="admin-nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => {
@@ -733,15 +733,15 @@ export default function AdminPage() {
         </div>
       )}
 
-      <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+      <div className="admin-main" style={{ maxWidth: '1400px', margin: '0 auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="admin-tabs" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {tabNav.map(t => (
-            <button key={t} onClick={() => void promijeniTabelu(t)}
+            <button key={t} className="admin-tab-btn" onClick={() => void promijeniTabelu(t)}
               style={{
                 padding: '10px 18px', borderRadius: '10px', border: `0.5px solid ${aktivnaTabela === t ? gold : goldBorder}`,
                 background: aktivnaTabela === t ? 'rgba(212,175,55,.12)' : '#111', color: aktivnaTabela === t ? gold : muted,
                 cursor: 'pointer', fontSize: '13px', fontWeight: aktivnaTabela === t ? 600 : 400, fontFamily: 'sans-serif',
-                display: 'inline-flex', alignItems: 'center', gap: '8px',
+                display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0, whiteSpace: 'nowrap',
               }}
             >
               <span>{TAB_LABELS[t]}</span>
@@ -765,13 +765,13 @@ export default function AdminPage() {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(400px, 1.5fr)', gap: '20px' }}>
+        <div className="admin-split-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(400px, 1.5fr)', gap: '20px' }}>
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <h2 style={{ fontSize: '16px', fontWeight: 500 }}>{TAB_LABELS[aktivnaTabela]} ({podaci.length})</h2>
               {aktivnaTabela !== 'pretplate' && aktivnaTabela !== 'zalbe' && <button onClick={noviRed} style={{ background: 'transparent', border: `0.5px solid ${goldBorder}`, color: gold, padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontSize: '12px', fontFamily: 'sans-serif' }}>+ Novi</button>}
             </div>
-            <div style={{ maxHeight: 'calc(100vh - 280px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div className="admin-list-scroll" style={{ maxHeight: 'calc(100vh - 280px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {podaci.map(row => {
                 const plan = row.plan ? (row.plan as Record<string, unknown>) : null
                 const salon = row.salon ? (row.salon as Record<string, unknown>) : null
@@ -833,7 +833,7 @@ export default function AdminPage() {
                   </h3>
                   {aktivnaTabela === 'zalbe' && forma.id ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '14px' }}>
+                      <div className="admin-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '14px' }}>
                         <div>
                           <label style={labelStyle}>KUPAC</label>
                           <input style={{ ...inputStyle, opacity: 0.7 }} value={forma.ime || '—'} readOnly />
@@ -925,7 +925,7 @@ export default function AdminPage() {
                     </div>
                   ) : aktivnaTabela === 'pretplate' && forma.id ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '14px' }}>
+                      <div className="admin-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '14px' }}>
                         <div>
                           <label style={labelStyle}>SALON</label>
                           <input style={{ ...inputStyle, opacity: 0.6 }} value={forma.salon_naziv || '?'} readOnly />
@@ -974,7 +974,7 @@ export default function AdminPage() {
                       </div>
                     </div>
                   ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '14px' }}>
+                  <div className="admin-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: '14px' }}>
                     {fields.filter(f => !ignoreFields.has(f)).map(f => {
                       const isColor = f.startsWith('boja_')
                       const isBool = f === 'aktivan'
@@ -1144,7 +1144,19 @@ export default function AdminPage() {
 
       <style>{`
         @media(max-width:900px){
-          div[style*="grid-template-columns: minmax(300px"]{grid-template-columns:1fr!important}
+          .admin-split-grid{grid-template-columns:1fr!important}
+          .admin-list-scroll{max-height:44vh!important}
+        }
+        @media(max-width:768px){
+          .admin-nav{padding:12px 14px!important}
+          .admin-main{padding:14px!important;gap:14px!important}
+          .admin-tabs{flex-wrap:nowrap!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+          .admin-tab-btn{padding:9px 14px!important;font-size:12px!important}
+          input,select,textarea{font-size:16px!important}
+        }
+        @media(max-width:520px){
+          .admin-subtitle{display:none!important}
+          .admin-form-grid{grid-template-columns:1fr!important}
         }
         select option{background:#1a1a1a;color:#f5f0e8}
       `}</style>

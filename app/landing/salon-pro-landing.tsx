@@ -100,7 +100,8 @@ function PricingCard({
         border: `1px solid ${zlatni ? GOLD : 'rgba(212,175,55,0.16)'}`,
         borderRadius: 24,
         padding: '38px 30px',
-        width: 310,
+        width: '100%',
+        maxWidth: 310,
       }}
     >
       {isticanje && (
@@ -623,7 +624,7 @@ export default function SalonProLanding() {
         </header>
 
         {/* HERO VIZUAL */}
-        <div className="relative w-full min-h-[760px] sm:min-h-0 sm:aspect-[16/9] max-w-[1600px] mx-auto overflow-hidden flex items-end border-b border-white/10">
+        <div className="relative w-full min-h-[600px] sm:min-h-0 sm:aspect-[16/9] max-w-[1600px] mx-auto overflow-hidden flex items-end border-b border-white/10">
           {heroImgFailed ? (
             <div className="absolute inset-0 bg-gradient-to-br from-[#1b1507] via-[#0e0c07] to-[#080808]" />
           ) : (

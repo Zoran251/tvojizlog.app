@@ -60,15 +60,22 @@ export default function Login() {
         input:focus{border-color:rgba(212,175,55,.6)}
         .login-btn{width:100%;padding:16px;border-radius:16px;background:linear-gradient(135deg,#d4af37,#b8960c);color:#0a0a0a;font-size:16px;font-weight:600;cursor:pointer;border:none;font-family:sans-serif;animation:pulse 2.5s ease infinite;transition:opacity .3s}
         .login-btn:disabled{opacity:.6;cursor:not-allowed;animation:none}
-        @media(max-width:768px){.login-card{padding:28px 20px!important}}
+        @media(max-width:768px){
+          .auth-nav{padding:14px 16px!important;gap:10px;flex-wrap:wrap}
+          .auth-nav-link{font-size:12px!important}
+          .auth-wrap{padding:20px 14px!important}
+          .login-card{padding:24px 18px!important;border-radius:18px!important}
+          .login-card h1{font-size:22px!important}
+          input{font-size:16px!important}
+        }
       `}</style>
 
-      <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
+      <nav className="auth-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 48px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
         <Link href="/" style={{ textDecoration: 'none' }}><BrandLogo variant="nav" /></Link>
-        <Link href="/registracija" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none' }}>Nemate nalog? <span style={{ color: '#d4af37' }}>Registrujte se →</span></Link>
+        <Link href="/registracija" className="auth-nav-link" style={{ fontSize: '14px', color: 'rgba(245,240,232,.5)', textDecoration: 'none', whiteSpace: 'nowrap' }}>Nemate nalog? <span style={{ color: '#d4af37' }}>Registrujte se →</span></Link>
       </nav>
 
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div className="auth-wrap" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <div className="login-card" style={{ width: '100%', maxWidth: '440px', background: '#111', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '24px', padding: '40px', animation: 'fadeUp .6s ease' }}>
           <div style={{ textAlign: 'center', marginBottom: '32px' }}>
             <div style={{ marginBottom: '16px' }}>

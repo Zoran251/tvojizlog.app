@@ -247,13 +247,18 @@ export default function KupacPrijavaPage() {
     >
       <style>{`
         @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-        @media(max-width:768px){.kupac-auth-card{padding:28px 20px!important}}
-      `}</style>
-
-      <style>{`
         @keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+        *{box-sizing:border-box}
+        @media(max-width:768px){
+          .auth-nav{padding:14px 16px!important;gap:10px}
+          .auth-wrap{padding:20px 14px!important}
+          .kupac-auth-card{padding:24px 18px!important;border-radius:18px!important}
+          .kupac-auth-card h1{font-size:22px!important}
+          .kupac-auth-card input{font-size:16px!important}
+        }
       `}</style>
       <nav
+        className="auth-nav"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -272,7 +277,7 @@ export default function KupacPrijavaPage() {
         <span style={{ fontSize: 12, color: 'rgba(245,240,232,.35)' }}>Kupac</span>
       </nav>
 
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+      <div className="auth-wrap" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
         <Suspense
           fallback={
             <div style={{ color: 'rgba(245,240,232,.5)', fontSize: 14 }}>Učitavanje…</div>

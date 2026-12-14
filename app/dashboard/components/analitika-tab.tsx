@@ -402,31 +402,33 @@ export default function AnalitikaTab({
                   {otvoren && row.poUsluzi.length > 0 ? (
                     <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: `0.5px solid ${goldBorder}` }}>
                       <div style={{ fontSize: '11px', color: muted, marginBottom: '8px', letterSpacing: '0.04em' }}>USLUGE U PERIODU</div>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                        <thead>
-                          <tr style={{ color: muted, textAlign: 'left' }}>
-                            <th style={{ padding: '6px 8px', fontWeight: 500 }}>Usluga</th>
-                            <th style={{ padding: '6px 8px', fontWeight: 500, width: '72px' }}>Termina</th>
-                            <th style={{ padding: '6px 8px', fontWeight: 500, width: '100px', textAlign: 'right' }}>Promet</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {row.poUsluzi.map((u, uidx) => (
-                            <tr key={uidx} style={{ borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
-                              <td style={{ padding: '8px', color: text }}>{u.naziv}</td>
-                              <td style={{ padding: '8px', color: muted }}>{u.broj}</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: gold, fontWeight: 500 }}>{u.promet.toLocaleString('sr-Latn-RS')} RSD</td>
+                      <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                        <table style={{ width: '100%', minWidth: '340px', borderCollapse: 'collapse', fontSize: '12px' }}>
+                          <thead>
+                            <tr style={{ color: muted, textAlign: 'left' }}>
+                              <th style={{ padding: '6px 8px', fontWeight: 500 }}>Usluga</th>
+                              <th style={{ padding: '6px 8px', fontWeight: 500, width: '72px' }}>Termina</th>
+                              <th style={{ padding: '6px 8px', fontWeight: 500, width: '100px', textAlign: 'right' }}>Promet</th>
                             </tr>
-                          ))}
-                        </tbody>
-                        <tfoot>
-                          <tr style={{ borderTop: `0.5px solid ${goldBorder}` }}>
-                            <td style={{ padding: '8px', fontWeight: 600, color: text }}>Ukupno</td>
-                            <td style={{ padding: '8px', fontWeight: 600, color: text }}>{row.brojTermina}</td>
-                            <td style={{ padding: '8px', textAlign: 'right', fontWeight: 600, color: gold }}>{row.promet.toLocaleString('sr-Latn-RS')} RSD</td>
-                          </tr>
-                        </tfoot>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {row.poUsluzi.map((u, uidx) => (
+                              <tr key={uidx} style={{ borderTop: '0.5px solid rgba(255,255,255,.06)' }}>
+                                <td style={{ padding: '8px', color: text }}>{u.naziv}</td>
+                                <td style={{ padding: '8px', color: muted }}>{u.broj}</td>
+                                <td style={{ padding: '8px', textAlign: 'right', color: gold, fontWeight: 500, whiteSpace: 'nowrap' }}>{u.promet.toLocaleString('sr-Latn-RS')} RSD</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr style={{ borderTop: `0.5px solid ${goldBorder}` }}>
+                              <td style={{ padding: '8px', fontWeight: 600, color: text }}>Ukupno</td>
+                              <td style={{ padding: '8px', fontWeight: 600, color: text }}>{row.brojTermina}</td>
+                              <td style={{ padding: '8px', textAlign: 'right', fontWeight: 600, color: gold, whiteSpace: 'nowrap' }}>{row.promet.toLocaleString('sr-Latn-RS')} RSD</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
                     </div>
                   ) : null}
                   {otvoren && row.poUsluzi.length === 0 ? (
@@ -656,7 +658,7 @@ export default function AnalitikaTab({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px',
+            padding: '14px',
           }}
           onClick={() => setAnalitikaKlijentDetaljKljuc(null)}
         >
@@ -672,7 +674,7 @@ export default function AnalitikaTab({
               background: '#111',
               border: `0.5px solid ${goldBorder}`,
               borderRadius: '16px',
-              padding: '22px 20px',
+              padding: '18px 16px',
               boxShadow: '0 24px 60px rgba(0,0,0,.55)',
             }}
             onClick={(e) => e.stopPropagation()}
@@ -706,43 +708,45 @@ export default function AnalitikaTab({
             {klijentModalTermini.length === 0 ? (
               <p style={{ fontSize: '13px', color: muted }}>Nema termina za ovog klijenta u ovom periodu.</p>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                <thead>
-                  <tr style={{ color: muted, textAlign: 'left' }}>
-                    <th style={{ padding: '8px 6px', fontWeight: 500 }}>Datum i vrijeme</th>
-                    <th style={{ padding: '8px 6px', fontWeight: 500 }}>Usluga</th>
-                    <th style={{ padding: '8px 6px', fontWeight: 500, textAlign: 'right', width: '96px' }}>Iznos</th>
-                    <th style={{ padding: '8px 6px', fontWeight: 500, width: '88px' }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {klijentModalTermini.map((t) => {
-                    const c = prometTerminaUSalonu(t, uslugeMap)
-                    const naz = t.usluge?.naziv || (t.usluga_id ? uslugeMap.get(t.usluga_id)?.naziv : null) || '—'
-                    return (
-                      <tr key={t.id} style={{ borderTop: '0.5px solid rgba(255,255,255,.08)' }}>
-                        <td style={{ padding: '10px 6px', color: text, whiteSpace: 'nowrap' }}>
-                          {formatDatumBelgrad(t.datum_vrijeme)} · {formatVremeBelgrad(t.datum_vrijeme)}
-                        </td>
-                        <td style={{ padding: '10px 6px', color: muted }}>{naz}</td>
-                        <td style={{ padding: '10px 6px', textAlign: 'right', color: gold, fontWeight: 500 }}>{c.toLocaleString('sr-Latn-RS')} RSD</td>
-                        <td style={{ padding: '10px 6px', color: muted }}>{t.status || '—'}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr style={{ borderTop: `0.5px solid ${goldBorder}` }}>
-                    <td colSpan={2} style={{ padding: '10px 6px', fontWeight: 600, color: text }}>
-                      Ukupno
-                    </td>
-                    <td style={{ padding: '10px 6px', textAlign: 'right', fontWeight: 600, color: gold }}>
-                      {klijentModalUkupno.toLocaleString('sr-Latn-RS')} RSD
-                    </td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <table style={{ width: '100%', minWidth: '380px', borderCollapse: 'collapse', fontSize: '12px' }}>
+                  <thead>
+                    <tr style={{ color: muted, textAlign: 'left' }}>
+                      <th style={{ padding: '8px 6px', fontWeight: 500 }}>Datum i vrijeme</th>
+                      <th style={{ padding: '8px 6px', fontWeight: 500 }}>Usluga</th>
+                      <th style={{ padding: '8px 6px', fontWeight: 500, textAlign: 'right', width: '96px' }}>Iznos</th>
+                      <th style={{ padding: '8px 6px', fontWeight: 500, width: '88px' }}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {klijentModalTermini.map((t) => {
+                      const c = prometTerminaUSalonu(t, uslugeMap)
+                      const naz = t.usluge?.naziv || (t.usluga_id ? uslugeMap.get(t.usluga_id)?.naziv : null) || '—'
+                      return (
+                        <tr key={t.id} style={{ borderTop: '0.5px solid rgba(255,255,255,.08)' }}>
+                          <td style={{ padding: '10px 6px', color: text, whiteSpace: 'nowrap' }}>
+                            {formatDatumBelgrad(t.datum_vrijeme)} · {formatVremeBelgrad(t.datum_vrijeme)}
+                          </td>
+                          <td style={{ padding: '10px 6px', color: muted }}>{naz}</td>
+                          <td style={{ padding: '10px 6px', textAlign: 'right', color: gold, fontWeight: 500, whiteSpace: 'nowrap' }}>{c.toLocaleString('sr-Latn-RS')} RSD</td>
+                          <td style={{ padding: '10px 6px', color: muted }}>{t.status || '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr style={{ borderTop: `0.5px solid ${goldBorder}` }}>
+                      <td colSpan={2} style={{ padding: '10px 6px', fontWeight: 600, color: text }}>
+                        Ukupno
+                      </td>
+                      <td style={{ padding: '10px 6px', textAlign: 'right', fontWeight: 600, color: gold, whiteSpace: 'nowrap' }}>
+                        {klijentModalUkupno.toLocaleString('sr-Latn-RS')} RSD
+                      </td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
             )}
           </div>
         </div>

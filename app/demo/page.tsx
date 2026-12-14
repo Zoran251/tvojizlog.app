@@ -23,6 +23,8 @@ import {
   AlertTriangle,
   ArrowRight,
   UserCheck,
+  Menu,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { BrandLogo } from '@/components/brand-logo'
@@ -130,6 +132,7 @@ function DemoDashboardInner() {
   const [toast, setToast] = useState('')
   const [toastShow, setToastShow] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   function showToast(msg: string) {
     setToast(msg)
@@ -152,6 +155,7 @@ function DemoDashboardInner() {
         { id: 'termini', label: 'Zakazani termini', icon: Calendar },
         { id: 'recenzije', label: 'Recenzije', icon: Star },
         { id: 'stranica', label: 'Javni izlog', icon: ExternalLink },
+        { id: 'lojalnost', label: 'Lojalnost', icon: Gift },
       ]
     : [
         { id: 'pregled', label: 'Pregled', icon: LayoutDashboard },
@@ -167,6 +171,14 @@ function DemoDashboardInner() {
       ]
 
   const activeNav = navItems.find((n) => n.id === aktivan) ?? navItems[0]
+
+  const primaryMobileTabIds = isVetOrGroomer
+    ? ['pregled', 'termini', 'kartoni', 'analitika']
+    : ['pregled', 'termini', 'klijenti', 'analitika']
+  const primaryMobileTabs = primaryMobileTabIds
+    .map((id) => navItems.find((n) => n.id === id))
+    .filter((n): n is NavItem => Boolean(n))
+  const isOverflowTabActive = !primaryMobileTabIds.includes(aktivan)
 
   const renderContent = () => {
     switch (aktivan) {
@@ -234,26 +246,30 @@ function DemoDashboardInner() {
             ]
 
         return (
-          <div className="space-y-6">
-            {/* 4-column flat KPI strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="space-y-5 sm:space-y-6">
+            {/* 4-column flat KPI strip (2x2 on mobile, 4-col on desktop) */}
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               {statsList.map((s) => (
                 <div
                   key={s.label}
-                  className="bg-[#111111] border border-white/[0.08] rounded-xl p-5 flex flex-col justify-between gap-3"
+                  className="bg-[#111111] border border-white/[0.08] rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-2 sm:gap-3"
                 >
-                  <div className="text-xs font-medium text-[#f5f0e8]/55">{s.label}</div>
-                  <div className="text-3xl font-semibold tracking-tight text-[#f5f0e8] tabular-nums">
+                  <div className="text-[11px] sm:text-xs font-medium text-[#f5f0e8]/55 leading-snug">
+                    {s.label}
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#f5f0e8] tabular-nums">
                     {s.value}
                   </div>
-                  <div className="text-xs text-[#D4AF37]/90">{s.meta}</div>
+                  <div className="text-[11px] sm:text-xs text-[#D4AF37]/90 leading-snug">
+                    {s.meta}
+                  </div>
                 </div>
               ))}
             </div>
 
-            {/* Today's schedule table */}
+            {/* Today's schedule: card rows on mobile (<md), table on md+ */}
             <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-              <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-[#f5f0e8]">
                     {isVetOrGroomer ? 'Današnji pacijenti i termini' : 'Današnji termini salona'}
@@ -265,14 +281,46 @@ function DemoDashboardInner() {
                 <button
                   type="button"
                   onClick={() => showToast('Demo: Novi unos')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border border-[#D4AF37]/35 text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border border-[#D4AF37]/35 text-[#D4AF37] hover:bg-[#D4AF37]/10 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   Dodaj termin
                 </button>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile compact list (<md) */}
+              <div className="md:hidden divide-y divide-white/[0.06]">
+                {terminiList.map((t) => (
+                  <div key={t.time + t.client} className="p-4 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-xs font-semibold text-[#D4AF37] tabular-nums shrink-0">
+                          {t.time}
+                        </span>
+                        <span className="text-sm font-semibold text-[#f5f0e8] truncate">
+                          {t.client}
+                        </span>
+                      </div>
+                      <span className={`text-xs font-medium shrink-0 ${getStatusClass(t.status)}`}>
+                        {t.status}
+                      </span>
+                    </div>
+                    {t.pet && (
+                      <div className="text-xs text-[#f5f0e8]/55">{t.pet}</div>
+                    )}
+                    <div className="text-xs text-[#f5f0e8]/80">{t.service}</div>
+                    {t.note && (
+                      <div className="inline-flex items-center gap-1.5 text-xs text-red-400 pt-0.5">
+                        <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{t.note}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table (md+) */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
@@ -332,8 +380,8 @@ function DemoDashboardInner() {
         const maxVal = 40
 
         return (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="space-y-5 sm:space-y-6">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
               {[
                 { label: 'Ukupan prihod (30 dana)', value: isVetOrGroomer ? '492.000 RSD' : '346.500 RSD' },
                 { label: 'Rashodi / Materijal', value: isVetOrGroomer ? '145.000 RSD' : '89.200 RSD' },
@@ -342,10 +390,14 @@ function DemoDashboardInner() {
               ].map((s) => (
                 <div
                   key={s.label}
-                  className="bg-[#111111] border border-white/[0.08] rounded-xl p-5"
+                  className="bg-[#111111] border border-white/[0.08] rounded-xl p-4 sm:p-5"
                 >
-                  <div className="text-xs font-medium text-[#f5f0e8]/55 mb-2.5">{s.label}</div>
-                  <div className="text-2xl font-semibold text-[#D4AF37] tabular-nums">{s.value}</div>
+                  <div className="text-[11px] sm:text-xs font-medium text-[#f5f0e8]/55 mb-2 leading-snug">
+                    {s.label}
+                  </div>
+                  <div className="text-lg sm:text-2xl font-semibold text-[#D4AF37] tabular-nums">
+                    {s.value}
+                  </div>
                 </div>
               ))}
             </div>
@@ -395,7 +447,7 @@ function DemoDashboardInner() {
       case 'kartoni':
         return (
           <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#f5f0e8]">
                   Kartoni kućnih ljubimaca i pacijenata
@@ -407,7 +459,7 @@ function DemoDashboardInner() {
               <button
                 type="button"
                 onClick={() => showToast('Demo: Dodavanje novog kartona ljubimca')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Novi karton
@@ -464,18 +516,18 @@ function DemoDashboardInner() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => showToast(`Izvoz kartona za ${p.name}`)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium border border-white/[0.14] text-[#f5f0e8]/75 hover:border-[#D4AF37]/50 hover:text-[#f5f0e8] transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium border border-white/[0.14] text-[#f5f0e8]/75 hover:border-[#D4AF37]/50 hover:text-[#f5f0e8] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       Izvoz JSON
                     </button>
                     <button
                       type="button"
                       onClick={() => showToast(`Otvaram istoriju posjeta za ${p.name}`)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       Istorija posjeta
                     </button>
@@ -489,7 +541,7 @@ function DemoDashboardInner() {
       case 'posjete':
         return (
           <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#f5f0e8]">
                   Evidencija posjeta i medicinski nalazi
@@ -501,7 +553,7 @@ function DemoDashboardInner() {
               <button
                 type="button"
                 onClick={() => showToast('Demo: Unos nove posjete')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Nova posjeta / Nalaz
@@ -554,7 +606,7 @@ function DemoDashboardInner() {
       case 'klijenti':
         return (
           <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#f5f0e8]">
                   Kartoni klijenata i formule boja
@@ -566,7 +618,7 @@ function DemoDashboardInner() {
               <button
                 type="button"
                 onClick={() => showToast('Demo: Dodavanje klijenta')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Novi klijent
@@ -626,7 +678,7 @@ function DemoDashboardInner() {
 
         return (
           <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#f5f0e8]">Usluge i cjenovnik</h2>
                 <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
@@ -636,35 +688,53 @@ function DemoDashboardInner() {
               <button
                 type="button"
                 onClick={() => showToast('Demo: Dodavanje usluge')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Dodaj uslugu
               </button>
             </div>
 
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
-                  <th className="py-3 px-5 sm:px-6 font-medium">Naziv usluge</th>
-                  <th className="py-3 px-4 font-medium text-right">Trajanje</th>
-                  <th className="py-3 px-5 sm:px-6 font-medium text-right">Cijena</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06] text-sm">
-                {uslugeList.map((u) => (
-                  <tr key={u.name} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 px-5 sm:px-6 font-medium text-[#f5f0e8]">{u.name}</td>
-                    <td className="py-3.5 px-4 text-right text-xs text-[#f5f0e8]/55 tabular-nums whitespace-nowrap">
-                      {u.dur}
-                    </td>
-                    <td className="py-3.5 px-5 sm:px-6 text-right font-semibold text-[#D4AF37] tabular-nums whitespace-nowrap">
-                      {u.price}
-                    </td>
+            {/* Mobile list (<md) */}
+            <div className="md:hidden divide-y divide-white/[0.06]">
+              {uslugeList.map((u) => (
+                <div key={u.name} className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[#f5f0e8]">{u.name}</div>
+                    <div className="text-xs text-[#f5f0e8]/55 tabular-nums mt-0.5">{u.dur}</div>
+                  </div>
+                  <div className="text-sm font-semibold text-[#D4AF37] tabular-nums shrink-0">
+                    {u.price}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                    <th className="py-3 px-5 sm:px-6 font-medium">Naziv usluge</th>
+                    <th className="py-3 px-4 font-medium text-right">Trajanje</th>
+                    <th className="py-3 px-5 sm:px-6 font-medium text-right">Cijena</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-sm">
+                  {uslugeList.map((u) => (
+                    <tr key={u.name} className="hover:bg-white/[0.02] transition-colors">
+                      <td className="py-3.5 px-5 sm:px-6 font-medium text-[#f5f0e8]">{u.name}</td>
+                      <td className="py-3.5 px-4 text-right text-xs text-[#f5f0e8]/55 tabular-nums whitespace-nowrap">
+                        {u.dur}
+                      </td>
+                      <td className="py-3.5 px-5 sm:px-6 text-right font-semibold text-[#D4AF37] tabular-nums whitespace-nowrap">
+                        {u.price}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )
       }
@@ -672,7 +742,7 @@ function DemoDashboardInner() {
       case 'zaposleni':
         return (
           <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#f5f0e8]">
                   {isVetOrGroomer ? 'Veterinari i osoblje' : 'Zaposleni i radne smjene'}
@@ -684,7 +754,7 @@ function DemoDashboardInner() {
               <button
                 type="button"
                 onClick={() => showToast('Demo: Dodavanje zaposlenog')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Dodaj zaposlenog
@@ -734,7 +804,7 @@ function DemoDashboardInner() {
 
         return (
           <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#f5f0e8]">
                   {isVetOrGroomer ? 'Lijekovi, vakcine i potrošni materijal' : 'Lager boja, šampona i preparata'}
@@ -746,43 +816,66 @@ function DemoDashboardInner() {
               <button
                 type="button"
                 onClick={() => showToast('Demo: Dodavanje artikla')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 Dodaj artikal
               </button>
             </div>
 
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
-                  <th className="py-3 px-5 sm:px-6 font-medium">Artikal</th>
-                  <th className="py-3 px-4 font-medium text-right">Min. zaliha</th>
-                  <th className="py-3 px-4 font-medium text-right">Stanje</th>
-                  <th className="py-3 px-5 sm:px-6 font-medium text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06] text-sm">
-                {lagerList.map((a) => (
-                  <tr key={a.name} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 px-5 sm:px-6 font-medium text-[#f5f0e8]">{a.name}</td>
-                    <td className="py-3.5 px-4 text-right text-xs text-[#f5f0e8]/55 tabular-nums whitespace-nowrap">
-                      {a.min}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-semibold tabular-nums whitespace-nowrap text-[#f5f0e8]">
-                      {a.amount}
-                    </td>
-                    <td className="py-3.5 px-5 sm:px-6 text-right text-xs font-medium whitespace-nowrap">
-                      {a.low ? (
-                        <span className="text-red-400">Niska zaliha</span>
-                      ) : (
-                        <span className="text-emerald-400">Uredno</span>
-                      )}
-                    </td>
+            {/* Mobile list (<md) */}
+            <div className="md:hidden divide-y divide-white/[0.06]">
+              {lagerList.map((a) => (
+                <div key={a.name} className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[#f5f0e8]">{a.name}</div>
+                    <div className="text-xs text-[#f5f0e8]/55 tabular-nums mt-0.5">
+                      Min. zaliha: {a.min}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-semibold text-[#f5f0e8] tabular-nums">{a.amount}</div>
+                    <div className={`text-xs font-medium mt-0.5 ${a.low ? 'text-red-400' : 'text-emerald-400'}`}>
+                      {a.low ? 'Niska zaliha' : 'Uredno'}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                    <th className="py-3 px-5 sm:px-6 font-medium">Artikal</th>
+                    <th className="py-3 px-4 font-medium text-right">Min. zaliha</th>
+                    <th className="py-3 px-4 font-medium text-right">Stanje</th>
+                    <th className="py-3 px-5 sm:px-6 font-medium text-right">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-sm">
+                  {lagerList.map((a) => (
+                    <tr key={a.name} className="hover:bg-white/[0.02] transition-colors">
+                      <td className="py-3.5 px-5 sm:px-6 font-medium text-[#f5f0e8]">{a.name}</td>
+                      <td className="py-3.5 px-4 text-right text-xs text-[#f5f0e8]/55 tabular-nums whitespace-nowrap">
+                        {a.min}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-semibold tabular-nums whitespace-nowrap text-[#f5f0e8]">
+                        {a.amount}
+                      </td>
+                      <td className="py-3.5 px-5 sm:px-6 text-right text-xs font-medium whitespace-nowrap">
+                        {a.low ? (
+                          <span className="text-red-400">Niska zaliha</span>
+                        ) : (
+                          <span className="text-emerald-400">Uredno</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )
       }
@@ -814,7 +907,7 @@ function DemoDashboardInner() {
 
         return (
           <div className="bg-[#111111] border border-white/[0.08] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 sm:px-6 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-4 sm:px-6 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-[#f5f0e8]">Kalendar i raspored termina</h2>
                 <p className="text-xs text-[#f5f0e8]/55 mt-0.5">
@@ -822,13 +915,13 @@ function DemoDashboardInner() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#080808] border border-white/[0.08]">
+              <div className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-lg bg-[#080808] border border-white/[0.08] w-full sm:w-auto">
                 {(['svi', 'Potvrđen', 'U toku', 'Na čekanju'] as const).map((status) => (
                   <button
                     key={status}
                     type="button"
                     onClick={() => setStatusFilter(status)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[36px] sm:min-h-0 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap truncate ${
                       statusFilter === status
                         ? 'bg-[#D4AF37] text-[#080808]'
                         : 'text-[#f5f0e8]/65 hover:text-[#f5f0e8]'
@@ -840,30 +933,53 @@ function DemoDashboardInner() {
               </div>
             </div>
 
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
-                  <th className="py-3 px-5 sm:px-6 font-medium">Vrijeme</th>
-                  <th className="py-3 px-4 font-medium">Klijent</th>
-                  <th className="py-3 px-4 font-medium">Usluga</th>
-                  <th className="py-3 px-5 sm:px-6 font-medium text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06] text-sm">
-                {filtered.map((t) => (
-                  <tr key={t.time + t.client} className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 px-5 sm:px-6 font-mono text-xs text-[#D4AF37] tabular-nums whitespace-nowrap">
-                      {t.time}
-                    </td>
-                    <td className="py-3.5 px-4 font-medium text-[#f5f0e8]">{t.client}</td>
-                    <td className="py-3.5 px-4 text-[#f5f0e8]/75">{t.service}</td>
-                    <td className="py-3.5 px-5 sm:px-6 text-right text-xs font-medium whitespace-nowrap">
-                      <span className={getStatusClass(t.status)}>{t.status}</span>
-                    </td>
+            {/* Mobile list (<md) */}
+            <div className="md:hidden divide-y divide-white/[0.06]">
+              {filtered.map((t) => (
+                <div key={t.time + t.client} className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-[#D4AF37] tabular-nums">
+                        {t.time}
+                      </span>
+                      <span className="text-sm font-medium text-[#f5f0e8] truncate">{t.client}</span>
+                    </div>
+                    <div className="text-xs text-[#f5f0e8]/65 mt-0.5 truncate">{t.service}</div>
+                  </div>
+                  <span className={`text-xs font-medium shrink-0 ${getStatusClass(t.status)}`}>
+                    {t.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                    <th className="py-3 px-5 sm:px-6 font-medium">Vrijeme</th>
+                    <th className="py-3 px-4 font-medium">Klijent</th>
+                    <th className="py-3 px-4 font-medium">Usluga</th>
+                    <th className="py-3 px-5 sm:px-6 font-medium text-right">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-sm">
+                  {filtered.map((t) => (
+                    <tr key={t.time + t.client} className="hover:bg-white/[0.02] transition-colors">
+                      <td className="py-3.5 px-5 sm:px-6 font-mono text-xs text-[#D4AF37] tabular-nums whitespace-nowrap">
+                        {t.time}
+                      </td>
+                      <td className="py-3.5 px-4 font-medium text-[#f5f0e8]">{t.client}</td>
+                      <td className="py-3.5 px-4 text-[#f5f0e8]/75">{t.service}</td>
+                      <td className="py-3.5 px-5 sm:px-6 text-right text-xs font-medium whitespace-nowrap">
+                        <span className={getStatusClass(t.status)}>{t.status}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )
       }
@@ -945,7 +1061,7 @@ function DemoDashboardInner() {
                   showToast('Link kopiran u međuspremnik')
                   window.setTimeout(() => setCopiedLink(false), 2000)
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copiedLink ? (
                   <>
@@ -972,22 +1088,36 @@ function DemoDashboardInner() {
               <span className="text-xs font-medium text-emerald-400">Aktivan</span>
             </div>
             <p className="text-sm text-[#f5f0e8]/75 leading-relaxed m-0">
-              Automatsko nagrađivanje stalnih klijenata: svaki{' '}
-              <strong className="text-[#f5f0e8]">5. dolazak</strong> donosi popust od{' '}
-              <strong className="text-[#D4AF37] tabular-nums">15%</strong> na odabranu uslugu.
+              {isVetOrGroomer ? (
+                <>
+                  Automatsko nagrađivanje redovnih vlasnika ljubimaca: svaki{' '}
+                  <strong className="text-[#f5f0e8]">5. dolazak</strong> (kupanje, šišanje ili preventivni pregled) donosi popust od{' '}
+                  <strong className="text-[#D4AF37] tabular-nums">15%</strong>. Brojač važi isključivo za posjete u {currentSalon.salonNaziv}.
+                </>
+              ) : (
+                <>
+                  Automatsko nagrađivanje stalnih klijenata: svaki{' '}
+                  <strong className="text-[#f5f0e8]">5. dolazak</strong> donosi popust od{' '}
+                  <strong className="text-[#D4AF37] tabular-nums">15%</strong> na odabranu uslugu. Brojač važi isključivo za posjete u {currentSalon.salonNaziv}.
+                </>
+              )}
             </p>
-            <div className="pt-3 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div className="pt-3 border-t border-white/[0.08] grid grid-cols-3 gap-3 sm:gap-4 text-xs">
               <div>
                 <div className="text-[#f5f0e8]/45 mb-1">Prag za nagradu</div>
                 <div className="text-sm font-semibold text-[#f5f0e8] tabular-nums">5 posjeta</div>
               </div>
               <div>
-                <div className="text-[#f5f0e8]/45 mb-1">Vrijednost popusta</div>
+                <div className="text-[#f5f0e8]/45 mb-1">Popust</div>
                 <div className="text-sm font-semibold text-[#D4AF37] tabular-nums">15%</div>
               </div>
               <div>
-                <div className="text-[#f5f0e8]/45 mb-1">Učlanjenih klijenata</div>
-                <div className="text-sm font-semibold text-[#f5f0e8] tabular-nums">142</div>
+                <div className="text-[#f5f0e8]/45 mb-1">
+                  {isVetOrGroomer ? 'Vlasnika' : 'Klijenata'}
+                </div>
+                <div className="text-sm font-semibold text-[#f5f0e8] tabular-nums">
+                  {isVetOrGroomer ? '218' : '142'}
+                </div>
               </div>
             </div>
           </div>
@@ -1000,8 +1130,8 @@ function DemoDashboardInner() {
 
   return (
     <div className="min-h-screen bg-[#080808] text-[#f5f0e8] flex flex-col">
-      {/* Clean 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-50 h-16 px-4 sm:px-6 border-b border-white/[0.08] bg-[#080808]/95 backdrop-blur-md flex items-center justify-between gap-6">
+      {/* Clean 3-Zone Top Bar Contract (56px on mobile, 64px on sm+) */}
+      <header className="sticky top-0 z-40 h-14 sm:h-16 px-4 sm:px-6 border-b border-white/[0.08] bg-[#080808]/95 backdrop-blur-md flex items-center justify-between gap-4">
         <Link href="/" className="whitespace-nowrap shrink-0">
           <BrandLogo variant="nav" />
         </Link>
@@ -1027,7 +1157,7 @@ function DemoDashboardInner() {
         <div className="flex items-center shrink-0">
           <Link
             href="/registracija"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] text-xs sm:text-sm font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:px-4 rounded-[10px] text-xs sm:text-sm font-semibold bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] transition-colors whitespace-nowrap shrink-0"
           >
             Pokreni besplatno
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1037,8 +1167,8 @@ function DemoDashboardInner() {
 
       {/* Workspace Body */}
       <div className="flex-1 flex flex-col lg:flex-row">
-        {/* Sidebar Navigation (desktop vertical / mobile compact bar) */}
-        <aside className="lg:w-[252px] border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#0B0B0B] shrink-0">
+        {/* Desktop Sidebar Navigation (hidden on <lg; mobile uses Bottom Tab Bar + Drawer) */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-[252px] border-r border-white/[0.08] bg-[#0B0B0B] shrink-0">
           <div className="px-4 py-4 border-b border-white/[0.08]">
             <div className="text-sm font-semibold text-[#f5f0e8] truncate">
               {currentSalon.salonNaziv}
@@ -1048,10 +1178,7 @@ function DemoDashboardInner() {
             </div>
           </div>
 
-          <nav
-            aria-label="Sekcije demo panela"
-            className="flex lg:flex-col gap-1 p-2.5 overflow-x-auto lg:overflow-x-visible"
-          >
+          <nav aria-label="Sekcije demo panela" className="flex flex-col gap-1 p-2.5">
             {navItems.map((item) => {
               const Icon = item.icon
               const isActive = aktivan === item.id
@@ -1060,7 +1187,7 @@ function DemoDashboardInner() {
                   key={item.id}
                   type="button"
                   onClick={() => setAktivan(item.id)}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 text-left ${
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 text-left ${
                     isActive
                       ? 'bg-[#D4AF37]/12 text-[#D4AF37] border border-[#D4AF37]/25'
                       : 'text-[#f5f0e8]/65 hover:text-[#f5f0e8] hover:bg-white/[0.04] border border-transparent'
@@ -1075,13 +1202,17 @@ function DemoDashboardInner() {
         </aside>
 
         {/* Main Viewport */}
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-8 sm:py-8">
-          <div className="max-w-[1160px] mx-auto space-y-6">
+        <main className="flex-1 min-w-0 px-4 pt-5 pb-24 sm:px-8 sm:py-8 lg:pb-8">
+          <div className="max-w-[1160px] mx-auto space-y-5 sm:space-y-6">
             {/* Workspace Header + Industry Segmented Switcher */}
             <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-5 border-b border-white/[0.08]">
               <div>
-                <div className="text-xs text-[#f5f0e8]/50 mb-1.5">
-                  Demo radna tabla / <span className="text-[#D4AF37]">{currentSalon.naziv}</span>
+                <div className="text-xs text-[#f5f0e8]/55 mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="lg:hidden font-medium text-[#f5f0e8]">{currentSalon.salonNaziv}</span>
+                  <span className="lg:hidden text-[#f5f0e8]/30" aria-hidden="true">·</span>
+                  <span>
+                    Demo radna tabla / <span className="text-[#D4AF37]">{currentSalon.naziv}</span>
+                  </span>
                 </div>
                 <h1
                   className="text-2xl sm:text-3xl font-bold text-[#f5f0e8] tracking-tight"
@@ -1094,11 +1225,11 @@ function DemoDashboardInner() {
                 </p>
               </div>
 
-              {/* 4-Vertical Segmented Control */}
+              {/* 4-Vertical Segmented Control (2x2 touch grid on mobile, inline pill strip on sm+) */}
               <div
                 role="tablist"
                 aria-label="Izbor djelatnosti za demo prikaz"
-                className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#111111] border border-white/[0.08] self-start xl:self-auto"
+                className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#111111] border border-white/[0.08] w-full sm:w-auto self-start xl:self-auto"
               >
                 {DJELATNOSTI_DEMO.map((d) => {
                   const selected = djelatnost === d.id
@@ -1112,7 +1243,7 @@ function DemoDashboardInner() {
                         setDjelatnostOverride(d.id)
                         setAktivan('pregled')
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         selected
                           ? 'bg-[#D4AF37] text-[#080808] font-semibold'
                           : 'text-[#f5f0e8]/65 hover:text-[#f5f0e8]'
@@ -1126,17 +1257,17 @@ function DemoDashboardInner() {
             </div>
 
             {/* Quiet Contextual Demo Notice */}
-            <div className="flex flex-wrap items-center justify-between gap-3 py-2.5 px-4 rounded-xl bg-[#111111] border border-white/[0.08] text-xs text-[#f5f0e8]/70">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 py-3 px-4 rounded-xl bg-[#111111] border border-white/[0.08] text-xs text-[#f5f0e8]/70">
               <span>
                 Interaktivni demo prikaz za{' '}
                 <strong className="text-[#f5f0e8] font-medium">{currentSalon.salonNaziv}</strong> —{' '}
                 {isVetOrGroomer
-                  ? 'uključuje kartone ljubimaca, alergije, kliničke posjete i zakonske rokove čuvanja.'
-                  : 'uključuje kartone klijenata, formule boja, smjene i zalihe.'}
+                  ? 'uključuje kartone ljubimaca, alergije, kliničke posjete i lojalnost.'
+                  : 'uključuje kartone klijenata, formule boja, zalihe i lojalnost.'}
               </span>
               <Link
                 href="/registracija"
-                className="font-semibold text-[#D4AF37] hover:underline whitespace-nowrap shrink-0"
+                className="font-semibold text-[#D4AF37] hover:underline whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 Kreiraj svoj izlog →
               </Link>
@@ -1148,11 +1279,142 @@ function DemoDashboardInner() {
         </main>
       </div>
 
-      {/* Subtle Toast Feedback */}
+      {/* Mobile Fixed Bottom Navigation Bar (<lg, 60px height matching <=15% mobile sticky cap) */}
+      <nav
+        aria-label="Mobilna navigacija demo panela"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] bg-[#0B0B0B]/95 backdrop-blur-md border-t border-white/[0.08] grid grid-cols-5 items-center"
+      >
+        {primaryMobileTabs.map((item) => {
+          const Icon = item.icon
+          const isActive = aktivan === item.id && !mobileMenuOpen
+          const shortLabel =
+            item.id === 'kartoni'
+              ? 'Kartoni'
+              : item.id === 'klijenti'
+                ? 'Klijenti'
+                : item.label
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setAktivan(item.id)
+                setMobileMenuOpen(false)
+              }}
+              className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 px-1 transition-colors cursor-pointer ${
+                isActive ? 'text-[#D4AF37]' : 'text-[#f5f0e8]/60 hover:text-[#f5f0e8]'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <span className="text-[10px] font-medium tracking-tight leading-none truncate max-w-full">
+                {shortLabel}
+              </span>
+            </button>
+          )
+        })}
+
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-expanded={mobileMenuOpen}
+          className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 px-1 transition-colors cursor-pointer ${
+            mobileMenuOpen || isOverflowTabActive
+              ? 'text-[#D4AF37]'
+              : 'text-[#f5f0e8]/60 hover:text-[#f5f0e8]'
+          }`}
+        >
+          <Menu className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} aria-hidden="true" />
+          <span className="text-[10px] font-medium tracking-tight leading-none">Moduli</span>
+        </button>
+      </nav>
+
+      {/* Mobile Bottom Sheet Drawer for All Workspace Modules (<lg) */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end">
+          <div
+            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-label="Svi moduli demo panela"
+            className="relative z-10 bg-[#111111] border-t border-white/[0.12] rounded-t-3xl px-4 pt-3 pb-6 max-h-[82vh] overflow-y-auto"
+          >
+            <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
+
+            <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-white/[0.08]">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[#f5f0e8] truncate">
+                  {currentSalon.salonNaziv}
+                </div>
+                <div className="text-xs text-[#f5f0e8]/55 truncate">
+                  {currentSalon.grad} · {currentSalon.naziv}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Zatvori meni"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#f5f0e8]/70 hover:text-[#f5f0e8] hover:bg-white/[0.05] cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const isActive = aktivan === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setAktivan(item.id)
+                      setMobileMenuOpen(false)
+                    }}
+                    className={`min-h-[44px] flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-left transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30'
+                        : 'bg-[#171717] text-[#f5f0e8]/80 border border-white/[0.06] hover:border-white/[0.14]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-4 text-[#f5f0e8]/65">
+                <Link href="/" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-[#D4AF37]">
+                  Početna
+                </Link>
+                <Link href="/blog" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-[#D4AF37]">
+                  Vodiči
+                </Link>
+                <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-[#D4AF37]">
+                  Prijava
+                </Link>
+              </div>
+              <Link
+                href="/registracija"
+                className="font-semibold text-[#D4AF37] py-2 whitespace-nowrap"
+              >
+                Registracija →
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Toast Feedback (positioned cleanly above mobile bottom bar on <lg) */}
       {toastShow && (
         <div
           role="status"
-          className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-[#141414] border border-[#D4AF37]/30 text-xs sm:text-sm font-medium text-[#f5f0e8] shadow-xl"
+          className="fixed bottom-20 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 px-4 py-3 sm:py-2.5 rounded-xl bg-[#141414] border border-[#D4AF37]/30 text-xs sm:text-sm font-medium text-[#f5f0e8] shadow-xl text-center sm:text-left"
         >
           {toast}
         </div>
