@@ -145,10 +145,12 @@ export async function POST(request: Request) {
     telefon_klijenta?: string
     usluga_id?: string | null
     zaposleni_id?: string | null
+    pet_id?: string | null
     datum?: string
     vrijeme?: string
     datum_vrijeme?: string
     napomena?: string | null
+    booking_note?: string | null
   }
   try {
     body = await request.json()
@@ -380,21 +382,42 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: inserted, error: insertErr } = await db
+  const petId = typeof body.pet_id === 'string' && UUID_RE.test(body.pet_id.trim()) ? body.pet_id.trim() : null
+  const bookingNote = typeof body.booking_note === 'string' && body.booking_note.trim()
+    ? body.booking_note.trim().slice(0, 500)
+    : null
+
+  const baseInsertPayload = {
+    salon_id: salonId,
+    usluga_id: uslugaIdRaw,
+    zaposleni_id: zapId,
+    client_id: matchedClientId,
+    ime_klijenta: imeKlijenta,
+    telefon_klijenta: telefonKlijenta,
+    datum_vrijeme: datumVrijemeUtc,
+    napomena: napomena || 'Ručni unos (salon)',
+    status: 'ceka',
+  }
+
+  let { data: inserted, error: insertErr } = await db
     .from('termini')
     .insert({
-      salon_id: salonId,
-      usluga_id: uslugaIdRaw,
-      zaposleni_id: zapId,
-      client_id: matchedClientId,
-      ime_klijenta: imeKlijenta,
-      telefon_klijenta: telefonKlijenta,
-      datum_vrijeme: datumVrijemeUtc,
-      napomena: napomena || 'Ručni unos (salon)',
-      status: 'ceka',
+      ...baseInsertPayload,
+      ...(petId ? { pet_id: petId } : {}),
+      ...(bookingNote ? { booking_note: bookingNote } : {}),
     })
     .select('*, usluge(naziv)')
     .single()
+
+  if (insertErr && /pet_id|booking_note|column|schema cache/i.test(insertErr.message)) {
+    const retry = await db
+      .from('termini')
+      .insert(baseInsertPayload)
+      .select('*, usluge(naziv)')
+      .single()
+    inserted = retry.data
+    insertErr = retry.error
+  }
 
   if (insertErr || !inserted) {
     const biz = insertErr ? classifyBusinessError(insertErr.message) : null

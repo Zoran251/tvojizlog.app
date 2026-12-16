@@ -20,6 +20,27 @@ import {
 } from '@/lib/termin-belgrade-vreme'
 import { fileToUslugaSlikaDataUrl } from '@/lib/usluga-slika'
 import { formatEmployeeScheduleBadges, normalizeTimeHHMM, validateEmployeeSchedule } from '@/lib/zaposleni-schedule'
+import {
+  LayoutDashboard,
+  BarChart3,
+  PawPrint,
+  ClipboardList,
+  Stethoscope,
+  Scissors,
+  UserCheck,
+  Package,
+  Calendar,
+  Star,
+  ExternalLink,
+  Gift,
+  UserCircle,
+  Bell,
+  Settings,
+  Menu,
+  X,
+  Plus,
+  type LucideIcon,
+} from 'lucide-react'
 import type {
   AnalitikaPeriod,
   CrnaListaRow,
@@ -27,6 +48,7 @@ import type {
   LagerRow,
   LojalnostForm,
   NovaUslugaLagerItem,
+  PetRow,
   RashodRow,
   RecenzijaRow,
   SalonNotification,
@@ -36,6 +58,7 @@ import type {
   TerminRow,
   UslugaLagerConsumption,
   UslugaRow,
+  VisitRecordRow,
   ZaposleniRow,
 } from './types'
 
@@ -48,6 +71,9 @@ const LagerTab = dynamic(() => import('./components/lager-tab'), { loading: TabF
 const RecenzijeTab = dynamic(() => import('./components/recenzije-tab'), { loading: TabFallback })
 const LojalnostTab = dynamic(() => import('./components/lojalnost-tab'), { loading: TabFallback })
 const StranicaTab = dynamic(() => import('./components/stranica-tab'), { loading: TabFallback })
+const KartoniLjubimacaTab = dynamic(() => import('./components/kartoni-ljubimaca-tab'), { loading: TabFallback })
+const EvidencijaPosjetaTab = dynamic(() => import('./components/evidencija-posjeta-tab'), { loading: TabFallback })
+const VetGrumerPregled = dynamic(() => import('./components/vet-grumer-pregled'), { loading: TabFallback })
 type ProfilForm = {
   naziv: string
   opis: string
@@ -148,6 +174,29 @@ const navItems = [
   { id: 'stranica', icon: '🔗', label: 'Moja stranica' },
   { id: 'lojalnost', icon: '🎁', label: 'Lojalnost' },
 ]
+
+type VetGrumerNavItem = {
+  id: string
+  label: string
+  icon: LucideIcon
+}
+
+function getVetGrumerNavItems(isVet: boolean): VetGrumerNavItem[] {
+  return [
+    { id: 'pregled', label: 'Pregled', icon: LayoutDashboard },
+    { id: 'analitika', label: 'Analitika', icon: BarChart3 },
+    { id: 'kartoni', label: 'Kartoni ljubimaca', icon: PawPrint },
+    { id: 'posjete', label: isVet ? 'Evidencija posjeta' : 'Evidencija tretmana', icon: ClipboardList },
+    { id: 'usluge', label: isVet ? 'Usluge i pregledi' : 'Usluge i kupanje', icon: isVet ? Stethoscope : Scissors },
+    { id: 'zaposleni', label: isVet ? 'Veterinari i osoblje' : 'Grumeri i osoblje', icon: UserCheck },
+    { id: 'lager', label: isVet ? 'Lijekovi i vakcine' : 'Šamponi i oprema', icon: Package },
+    { id: 'termini', label: 'Zakazani termini', icon: Calendar },
+    { id: 'recenzije', label: 'Recenzije', icon: Star },
+    { id: 'stranica', label: 'Javni izlog', icon: ExternalLink },
+    { id: 'lojalnost', label: 'Lojalnost', icon: Gift },
+    { id: 'nalog', label: 'Podešavanja naloga', icon: UserCircle },
+  ]
+}
 
 export default function Dashboard() {
   const router = useRouter()
@@ -288,6 +337,7 @@ export default function Dashboard() {
   const [rucniTermin, setRucniTermin] = useState({
     telefon: '',
     ime: '',
+    pet_id: '',
     usluga_id: '',
     zaposleni_id: '',
     datum: getLocalDateKey(new Date()),
@@ -301,6 +351,17 @@ export default function Dashboard() {
   const [rucniTerminUspjeh, setRucniTerminUspjeh] = useState('')
   const [rucniSlotsReloadNonce, setRucniSlotsReloadNonce] = useState(0)
   const [nowTime, setNowTime] = useState(() => Date.now())
+
+  // Vet & Grumer moduli (Kartoni ljubimaca i Evidencija posjeta)
+  const [pets, setPets] = useState<PetRow[]>([])
+  const [petsLoading, setPetsLoading] = useState(false)
+  const [petsMigrationRequired, setPetsMigrationRequired] = useState(false)
+  const [visits, setVisits] = useState<VisitRecordRow[]>([])
+  const [visitsLoading, setVisitsLoading] = useState(false)
+  const [visitsMigrationRequired, setVisitsMigrationRequired] = useState(false)
+  const [visitFilterPetId, setVisitFilterPetId] = useState('')
+  const [visitPreselectPetId, setVisitPreselectPetId] = useState<string | null>(null)
+  const loadedPetDataSalonRef = useRef<string | null>(null)
 
   const gold = '#d4af37'
   const goldFaint = 'rgba(212,175,55,.12)'
@@ -867,6 +928,73 @@ export default function Dashboard() {
   }
 
   const activeKategorija = profil.kategorija || inferSalonKategorija(salon || {})
+  const isVet = activeKategorija === 'veterinari'
+  const isGrumer = activeKategorija === 'grumeri'
+  const isVetOrGrumer = isVet || isGrumer
+  const vetGrumerNavItems = useMemo(() => getVetGrumerNavItems(isVet), [isVet])
+
+  const getAuthToken = async (): Promise<string | null> => {
+    const { data } = await supabase.auth.getSession()
+    return data.session?.access_token ?? null
+  }
+
+  useEffect(() => {
+    if (!isVetOrGrumer || !salon?.id) return
+    if (loadedPetDataSalonRef.current === salon.id) return
+    loadedPetDataSalonRef.current = salon.id
+
+    let cancelled = false
+    setPetsLoading(true)
+    setVisitsLoading(true)
+
+    ;(async () => {
+      try {
+        const token = await getAuthToken()
+        if (!token || cancelled) return
+        const headers = { Authorization: `Bearer ${token}` }
+        const [petsRes, visitsRes] = await Promise.all([
+          fetch('/api/salon/pets', { headers, cache: 'no-store' }),
+          fetch('/api/salon/visits', { headers, cache: 'no-store' }),
+        ])
+        if (cancelled) return
+
+        const petsJson = (await petsRes.json().catch(() => ({}))) as {
+          pets?: PetRow[]
+          migrationRequired?: boolean
+        }
+        if (petsJson.migrationRequired) {
+          setPetsMigrationRequired(true)
+          setPets([])
+        } else if (petsRes.ok) {
+          setPetsMigrationRequired(false)
+          setPets(Array.isArray(petsJson.pets) ? petsJson.pets : [])
+        }
+
+        const visitsJson = (await visitsRes.json().catch(() => ({}))) as {
+          visits?: VisitRecordRow[]
+          migrationRequired?: boolean
+        }
+        if (visitsJson.migrationRequired) {
+          setVisitsMigrationRequired(true)
+          setVisits([])
+        } else if (visitsRes.ok) {
+          setVisitsMigrationRequired(false)
+          setVisits(Array.isArray(visitsJson.visits) ? visitsJson.visits : [])
+        }
+      } catch (e) {
+        console.error('[dashboard] Učitavanje kartona ljubimaca/posjeta:', e)
+      } finally {
+        if (!cancelled) {
+          setPetsLoading(false)
+          setVisitsLoading(false)
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [isVetOrGrumer, salon?.id])
 
   useEffect(() => {
     if (!resolvedSlug) {
@@ -2070,6 +2198,7 @@ export default function Dashboard() {
     setRucniTermin({
       telefon: '',
       ime: '',
+      pet_id: '',
       usluga_id: aktivneUsluge[0]?.id || '',
       zaposleni_id: aktivniZaposleni.length === 1 ? aktivniZaposleni[0].id : '',
       datum: getLocalDateKey(new Date()),
@@ -2134,6 +2263,8 @@ export default function Dashboard() {
           datum: rucniTermin.datum,
           vrijeme: rucniTermin.vrijeme,
           napomena: rucniTermin.napomena.trim(),
+          ...(rucniTermin.pet_id ? { pet_id: rucniTermin.pet_id } : {}),
+          ...(rucniTermin.napomena.trim() ? { booking_note: rucniTermin.napomena.trim() } : {}),
         }),
       })
 
@@ -3457,7 +3588,70 @@ export default function Dashboard() {
   }
 
   const sections: Record<string, () => React.ReactElement> = {
-    pregled: renderPregled,
+    pregled: () =>
+      isVetOrGrumer ? (
+        <VetGrumerPregled
+          isVet={isVet}
+          todayLabel={formatDateLabel(todayKey)}
+          danasnjiTermini={danasnjiTermini}
+          pets={pets}
+          visits={visits}
+          lager={lager}
+          recenzije={recenzije}
+          prosjecnaOcjena={prosjecnaOcjenaPregled}
+          rucniTerminUspjeh={rucniTerminUspjeh}
+          terminiPotvrdaGreska={terminiPotvrdaGreska}
+          onOpenRucniTermin={otvoriRucniUnosTermina}
+          onOpenCalendar={() => {
+            setAktivan('termini')
+            setTerminFilter('danas')
+            setIzabraniDatum(todayKey)
+          }}
+          onNavigateTab={(tabId) => setAktivan(tabId)}
+          onPotvrdiTermin={(id) => void potvrdiTermin(id)}
+          onCreateVisitForPet={(petId) => {
+            setVisitPreselectPetId(petId)
+            setAktivan('posjete')
+          }}
+        />
+      ) : (
+        renderPregled()
+      ),
+    kartoni: () => (
+      <KartoniLjubimacaTab
+        isVet={isVet}
+        pets={pets}
+        setPets={setPets}
+        visits={visits}
+        petsLoading={petsLoading}
+        migrationRequired={petsMigrationRequired}
+        getAuthToken={getAuthToken}
+        onOpenVisitsForPet={(petId) => {
+          setVisitFilterPetId(petId)
+          setAktivan('posjete')
+        }}
+        onCreateVisitForPet={(petId) => {
+          setVisitPreselectPetId(petId)
+          setAktivan('posjete')
+        }}
+      />
+    ),
+    posjete: () => (
+      <EvidencijaPosjetaTab
+        isVet={isVet}
+        visits={visits}
+        setVisits={setVisits}
+        pets={pets}
+        zaposleni={zaposleni}
+        visitsLoading={visitsLoading}
+        migrationRequired={visitsMigrationRequired}
+        filterPetId={visitFilterPetId}
+        setFilterPetId={setVisitFilterPetId}
+        preselectedPetId={visitPreselectPetId}
+        clearPreselectedPetId={() => setVisitPreselectPetId(null)}
+        getAuthToken={getAuthToken}
+      />
+    ),
     analitika: () => (
       <AnalitikaTab
         styles={dashboardStyles}
@@ -3583,8 +3777,15 @@ export default function Dashboard() {
     </div>
   )
 
+  const activeVetNav = vetGrumerNavItems.find((n) => n.id === aktivan) ?? vetGrumerNavItems[0]
+  const vetPrimaryMobileIds = ['pregled', 'termini', 'kartoni', 'analitika']
+  const vetPrimaryMobileTabs = vetPrimaryMobileIds
+    .map((id) => vetGrumerNavItems.find((n) => n.id === id))
+    .filter((n): n is VetGrumerNavItem => Boolean(n))
+  const vetOverflowActive = !vetPrimaryMobileIds.includes(aktivan)
+
   return (
-    <div style={{ background: '#0a0a0a', minHeight: '100vh', color: '#f5f0e8', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ background: isVetOrGrumer ? '#080808' : '#0a0a0a', minHeight: '100vh', color: '#f5f0e8', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
       <style>{`
         @keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
         @keyframes spin{to{transform:rotate(360deg)}}
@@ -3614,14 +3815,37 @@ export default function Dashboard() {
         }
       `}</style>
 
-      <nav className="dash-nav" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }}>
+      <nav
+        className={isVetOrGrumer ? 'dash-nav border-b border-white/[0.08] bg-[#080808]/95 backdrop-blur-md' : 'dash-nav'}
+        style={
+          isVetOrGrumer
+            ? { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 24px', position: 'sticky', top: 0, zIndex: 100 }
+            : { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }
+        }
+      >
         <Link href="/" style={{ textDecoration: 'none', minWidth: 0 }}>
           <BrandLogo variant="nav" />
         </Link>
         <div className="dash-nav-right" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
           {isPlatformAdmin && (
-            <Link href="/admin" style={{ width: '36px', height: '36px', borderRadius: '50%', border: `0.5px solid ${goldBorder}`, background: '#111', color: muted, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontSize: '16px' }} title="Admin panel">
-              ⚙
+            <Link
+              href="/admin"
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                border: isVetOrGrumer ? '1px solid rgba(255,255,255,0.1)' : `0.5px solid ${goldBorder}`,
+                background: '#111',
+                color: muted,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textDecoration: 'none',
+                fontSize: '16px',
+              }}
+              title="Admin panel"
+            >
+              {isVetOrGrumer ? <Settings className="w-4 h-4 text-[#f5f0e8]/75" aria-hidden="true" /> : '⚙'}
             </Link>
           )}
           <div ref={notifMenuRef} style={{ position: 'relative' }}>
@@ -3635,7 +3859,7 @@ export default function Dashboard() {
                 width: '36px',
                 height: '36px',
                 borderRadius: '50%',
-                border: `0.5px solid ${goldBorder}`,
+                border: isVetOrGrumer ? '1px solid rgba(255,255,255,0.1)' : `0.5px solid ${goldBorder}`,
                 background: notifMenuOpen ? 'rgba(212,175,55,.12)' : '#111',
                 color: text,
                 display: 'flex',
@@ -3646,7 +3870,7 @@ export default function Dashboard() {
               }}
               title="Obavještenja"
             >
-              🔔
+              {isVetOrGrumer ? <Bell className="w-4 h-4 text-[#f5f0e8]/80" aria-hidden="true" /> : '🔔'}
               {zvonacBroj > 0 && (
                 <span
                   style={{
@@ -3696,7 +3920,9 @@ export default function Dashboard() {
                   </div>
                 </div>
                 {salonNotifications.length === 0 ? (
-                  <div style={{ padding: '16px 14px', fontSize: '13px', color: muted }}>Nema nepročitanih obavještenja salona.</div>
+                  <div style={{ padding: '16px 14px', fontSize: '13px', color: muted }}>
+                    {isVetOrGrumer ? 'Nema nepročitanih obavještenja.' : 'Nema nepročitanih obavještenja salona.'}
+                  </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     {obavestenjaVidljivaUMeniju.map((n, idx) => (
@@ -3800,52 +4026,144 @@ export default function Dashboard() {
           )}
           <span className="dash-nav-salon-name" style={{ fontSize: '13px', color: muted }}>{salon?.naziv}</span>
           <div style={{ width: '36px', height: '36px', background: `linear-gradient(135deg,${gold},#b8960c)`, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600, color: '#0a0a0a', cursor: 'pointer', flexShrink: 0 }}>
-            {salon?.naziv?.charAt(0)}
+            {salon?.naziv?.charAt(0)?.toUpperCase() || 'T'}
           </div>
         </div>
       </nav>
 
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <aside className="sidebar" style={{ width: '220px', borderRight: '0.5px solid rgba(212,175,55,.15)', padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '4px', position: 'sticky', top: '57px', height: 'calc(100vh - 57px)', overflowY: 'auto', flexShrink: 0 }}>
-          {navItems.map(item => (
-            <div key={item.id} className={`nav-item${aktivan === item.id ? ' active' : ''}`} onClick={() => setAktivan(item.id)}>
-              <span style={{ fontSize: '16px' }}>{item.icon}</span>
-              {item.label}
-            </div>
-          ))}
-          <div style={{ flex: 1 }} />
-          <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.15)', marginTop: '12px' }}>
-            <div style={{ fontSize: '11px', color: muted, marginBottom: '4px' }}>PLAN</div>
-            <div style={{ fontSize: '13px', color: gold, fontWeight: 500 }}>Pro · 29,99 €/mjesec</div>
-            <div style={{ fontSize: '11px', color: muted, marginTop: '6px' }}>299 €/god · 1.200 € doživotno</div>
-          </div>
-          <button onClick={handleOdjava} style={{ background: 'none', border: 'none', color: muted, fontSize: '12px', cursor: 'pointer', padding: '10px', marginTop: '8px', fontFamily: 'sans-serif' }}>
-            Odjavi se
-          </button>
-        </aside>
-
-        <main className="dash-content" style={{ flex: 1, padding: '28px', overflowY: 'auto', paddingBottom: '80px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
+        {isVetOrGrumer ? (
+          <aside className="sidebar w-[250px] shrink-0 border-r border-white/[0.08] bg-[#0a0a0a] flex flex-col justify-between p-4 sticky top-[61px] h-[calc(100vh-61px)] overflow-y-auto">
             <div>
-              <h1 style={{ fontSize: '22px', fontWeight: 500, color: text, marginBottom: '4px' }}>
-                {navItems.find(n => n.id === aktivan)?.icon} {navItems.find(n => n.id === aktivan)?.label}
-              </h1>
-              <p style={{ fontSize: '13px', color: muted }}>{salon?.naziv} · {formatSalonTipZaPrikaz(salon?.tip)}</p>
+              <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-[#111111] border border-white/[0.08]">
+                <div className="text-sm font-semibold text-[#f5f0e8] truncate">{salon?.naziv || 'Moj Izlog'}</div>
+                <div className="text-[11px] text-[#f5f0e8]/50 mt-0.5 truncate">
+                  {profil.grad ? `${profil.grad} · ` : ''}
+                  {isVet ? 'Veterinarski / Pet modul' : 'Gruming / Pet modul'}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                {vetGrumerNavItems.map((item) => {
+                  const Icon = item.icon
+                  const isActive = aktivan === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAktivan(item.id)}
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer text-left ${
+                        isActive
+                          ? 'bg-[#D4AF37]/12 text-[#D4AF37] border border-[#D4AF37]/25'
+                          : 'text-[#f5f0e8]/60 hover:text-[#f5f0e8] hover:bg-white/[0.04] border border-transparent'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-            {aktivan === 'usluge' && (
+
+            <div className="pt-4 mt-4 border-t border-white/[0.08] space-y-2">
+              <div className="px-3.5 py-2.5 rounded-lg bg-[#D4AF37]/[0.06] border border-[#D4AF37]/15">
+                <div className="text-[10px] uppercase tracking-wider text-[#f5f0e8]/50">Plan</div>
+                <div className="text-xs font-medium text-[#D4AF37] mt-0.5">Pro · 29,99 €/mj</div>
+              </div>
               <button
                 type="button"
-                style={{ ...btnGold, padding: '11px 18px', fontSize: '13px' }}
-                onClick={() => {
-                  setShowNovaUsluga((prev) => !prev)
-                  setUslugaGreska('')
-                }}
+                onClick={() => void handleOdjava()}
+                className="w-full text-left px-3.5 py-2 rounded-lg text-xs text-[#f5f0e8]/55 hover:text-[#f5f0e8] hover:bg-white/[0.04] transition-colors cursor-pointer"
               >
-                {showNovaUsluga ? '✕ Zatvori formu' : '+ Kreiraj novu uslugu'}
+                Odjavi se
               </button>
-            )}
-          </div>
-          {sections[aktivan]?.()}
+            </div>
+          </aside>
+        ) : (
+          <aside className="sidebar" style={{ width: '220px', borderRight: '0.5px solid rgba(212,175,55,.15)', padding: '20px 12px', display: 'flex', flexDirection: 'column', gap: '4px', position: 'sticky', top: '57px', height: 'calc(100vh - 57px)', overflowY: 'auto', flexShrink: 0 }}>
+            {navItems.map(item => (
+              <div key={item.id} className={`nav-item${aktivan === item.id ? ' active' : ''}`} onClick={() => setAktivan(item.id)}>
+                <span style={{ fontSize: '16px' }}>{item.icon}</span>
+                {item.label}
+              </div>
+            ))}
+            <div style={{ flex: 1 }} />
+            <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.15)', marginTop: '12px' }}>
+              <div style={{ fontSize: '11px', color: muted, marginBottom: '4px' }}>PLAN</div>
+              <div style={{ fontSize: '13px', color: gold, fontWeight: 500 }}>Pro · 29,99 €/mjesec</div>
+              <div style={{ fontSize: '11px', color: muted, marginTop: '6px' }}>299 €/god · 1.200 € doživotno</div>
+            </div>
+            <button onClick={handleOdjava} style={{ background: 'none', border: 'none', color: muted, fontSize: '12px', cursor: 'pointer', padding: '10px', marginTop: '8px', fontFamily: 'sans-serif' }}>
+              Odjavi se
+            </button>
+          </aside>
+        )}
+
+        <main
+          className={isVetOrGrumer ? 'dash-content flex-1 min-w-0 px-4 py-5 sm:p-6 lg:p-8 pb-28 md:pb-10 overflow-y-auto' : 'dash-content'}
+          style={isVetOrGrumer ? undefined : { flex: 1, padding: '28px', overflowY: 'auto', paddingBottom: '80px' }}
+        >
+          {isVetOrGrumer ? (
+            <div className="max-w-5xl">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+                <div>
+                  <div className="text-xs text-[#f5f0e8]/45 mb-1">
+                    Radna tabla / <span className="text-[#D4AF37]">{isVet ? 'Veterinarska stanica' : 'Gruming salon'}</span>
+                  </div>
+                  <h1
+                    className="text-2xl sm:text-3xl font-bold tracking-tight text-[#f5f0e8]"
+                    style={{ fontFamily: 'Georgia, serif' }}
+                  >
+                    {activeVetNav.label}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#f5f0e8]/60 mt-1">
+                    {isVet
+                      ? 'Veterinarska ambulanta sa kartonima pacijenata, istorijom posjeta i vakcinama.'
+                      : 'Salon za njegu kućnih ljubimaca sa kartonima, kilažom i evidencijom tretmana.'}
+                  </p>
+                </div>
+                {aktivan === 'usluge' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNovaUsluga((prev) => !prev)
+                      setUslugaGreska('')
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D4AF37] hover:bg-[#c5a028] text-[#080808] font-semibold text-xs px-4 py-2.5 transition-colors cursor-pointer shrink-0"
+                  >
+                    {showNovaUsluga ? <X className="w-4 h-4" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}
+                    {showNovaUsluga ? 'Zatvori formu' : 'Kreiraj novu uslugu'}
+                  </button>
+                )}
+              </div>
+              {sections[aktivan]?.()}
+            </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
+                <div>
+                  <h1 style={{ fontSize: '22px', fontWeight: 500, color: text, marginBottom: '4px' }}>
+                    {navItems.find(n => n.id === aktivan)?.icon} {navItems.find(n => n.id === aktivan)?.label}
+                  </h1>
+                  <p style={{ fontSize: '13px', color: muted }}>{salon?.naziv} · {formatSalonTipZaPrikaz(salon?.tip)}</p>
+                </div>
+                {aktivan === 'usluge' && (
+                  <button
+                    type="button"
+                    style={{ ...btnGold, padding: '11px 18px', fontSize: '13px' }}
+                    onClick={() => {
+                      setShowNovaUsluga((prev) => !prev)
+                      setUslugaGreska('')
+                    }}
+                  >
+                    {showNovaUsluga ? '✕ Zatvori formu' : '+ Kreiraj novu uslugu'}
+                  </button>
+                )}
+              </div>
+              {sections[aktivan]?.()}
+            </>
+          )}
         </main>
       </div>
 
@@ -3880,7 +4198,7 @@ export default function Dashboard() {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
               <h3 id="rucni-termin-title" style={{ fontSize: '16px', fontWeight: 600, color: text }}>
-                📅 Ručni unos termina
+                {isVetOrGrumer ? 'Ručni unos termina' : '📅 Ručni unos termina'}
               </h3>
               <button
                 type="button"
@@ -3896,11 +4214,40 @@ export default function Dashboard() {
 
             {rucniTerminGreska && (
               <div style={{ background: 'rgba(220,50,50,.1)', border: '0.5px solid rgba(220,50,50,.35)', borderRadius: '10px', padding: '10px 12px', fontSize: '12px', color: '#ff6b6b', marginBottom: '14px' }}>
-                ⚠️ {rucniTerminGreska}
+                {isVetOrGrumer ? rucniTerminGreska : `⚠️ ${rucniTerminGreska}`}
               </div>
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {isVetOrGrumer && pets.length > 0 && (
+                <div>
+                  <label style={labelStyle}>KARTON LJUBIMCA (OPCIONO)</label>
+                  <select
+                    style={inputStyle}
+                    value={rucniTermin.pet_id}
+                    onChange={(e) => {
+                      const pickedId = e.target.value
+                      const picked = pets.find((p) => p.id === pickedId)
+                      setRucniTermin((prev) => ({
+                        ...prev,
+                        pet_id: pickedId,
+                        ime: picked?.salon_clients?.ime || prev.ime,
+                        telefon: picked?.salon_clients?.telefon || prev.telefon,
+                      }))
+                    }}
+                  >
+                    <option value="">Bez povezivanja sa kartonom…</option>
+                    {pets.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.breed ? ` (${p.breed})` : ''}
+                        {p.salon_clients?.ime ? ` — vlasnik: ${p.salon_clients.ime}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label style={labelStyle}>BROJ TELEFONA *</label>
                 <input
@@ -3913,7 +4260,7 @@ export default function Dashboard() {
               </div>
 
               <div>
-                <label style={labelStyle}>IME I PREZIME *</label>
+                <label style={labelStyle}>{isVetOrGrumer ? 'IME I PREZIME VLASNIKA *' : 'IME I PREZIME *'}</label>
                 <input
                   style={inputStyle}
                   type="text"
@@ -4398,8 +4745,8 @@ export default function Dashboard() {
               left: 0,
               right: 0,
               bottom: 'calc(56px + env(safe-area-inset-bottom, 0px))',
-              background: '#141414',
-              borderTop: '0.5px solid rgba(212,175,55,.28)',
+              background: isVetOrGrumer ? '#111111' : '#141414',
+              borderTop: isVetOrGrumer ? '1px solid rgba(255,255,255,0.1)' : '0.5px solid rgba(212,175,55,.28)',
               borderTopLeftRadius: '18px',
               borderTopRightRadius: '18px',
               padding: '16px 16px 18px',
@@ -4410,7 +4757,9 @@ export default function Dashboard() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: gold, letterSpacing: '0.08em' }}>OSTALE SEKCIJE</span>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: gold, letterSpacing: '0.08em' }}>
+                {isVetOrGrumer ? 'SVI MODULI' : 'OSTALE SEKCIJE'}
+              </span>
               <button
                 type="button"
                 onClick={() => setMobileMoreOpen(false)}
@@ -4420,40 +4769,74 @@ export default function Dashboard() {
               </button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginBottom: '14px' }}>
-              {navItems
-                .filter((item) => !['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
-                .map((item) => {
-                  const active = aktivan === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setAktivan(item.id)
-                        setMobileMoreOpen(false)
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '12px',
-                        borderRadius: '12px',
-                        border: `0.5px solid ${active ? gold : goldBorder}`,
-                        background: active ? 'rgba(212,175,55,.14)' : '#1c1c1c',
-                        color: active ? gold : text,
-                        fontSize: '13px',
-                        fontWeight: active ? 600 : 400,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        fontFamily: 'sans-serif',
-                        minHeight: '44px',
-                      }}
-                    >
-                      <span style={{ fontSize: '16px' }}>{item.icon}</span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
-                    </button>
-                  )
-                })}
+              {isVetOrGrumer
+                ? vetGrumerNavItems.map((item) => {
+                    const Icon = item.icon
+                    const active = aktivan === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setAktivan(item.id)
+                          setMobileMoreOpen(false)
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '12px',
+                          borderRadius: '12px',
+                          border: `1px solid ${active ? gold : 'rgba(255,255,255,0.08)'}`,
+                          background: active ? 'rgba(212,175,55,.14)' : '#181818',
+                          color: active ? gold : text,
+                          fontSize: '13px',
+                          fontWeight: active ? 600 : 400,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          fontFamily: 'sans-serif',
+                          minHeight: '44px',
+                        }}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+                      </button>
+                    )
+                  })
+                : navItems
+                    .filter((item) => !['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
+                    .map((item) => {
+                      const active = aktivan === item.id
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setAktivan(item.id)
+                            setMobileMoreOpen(false)
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '12px',
+                            borderRadius: '12px',
+                            border: `0.5px solid ${active ? gold : goldBorder}`,
+                            background: active ? 'rgba(212,175,55,.14)' : '#1c1c1c',
+                            color: active ? gold : text,
+                            fontSize: '13px',
+                            fontWeight: active ? 600 : 400,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                            fontFamily: 'sans-serif',
+                            minHeight: '44px',
+                          }}
+                        >
+                          <span style={{ fontSize: '16px' }}>{item.icon}</span>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+                        </button>
+                      )
+                    })}
             </div>
             <div style={{ padding: '12px 14px', borderRadius: '12px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.18)', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <div>
@@ -4489,39 +4872,73 @@ export default function Dashboard() {
           bottom: 0,
           left: 0,
           right: 0,
-          background: 'rgba(14,14,14,.98)',
+          background: isVetOrGrumer ? 'rgba(10,10,10,.98)' : 'rgba(14,14,14,.98)',
           backdropFilter: 'blur(12px)',
-          borderTop: '0.5px solid rgba(212,175,55,.22)',
+          borderTop: isVetOrGrumer ? '1px solid rgba(255,255,255,0.08)' : '0.5px solid rgba(212,175,55,.22)',
           zIndex: 200,
           paddingTop: '4px',
           paddingBottom: 'max(6px, env(safe-area-inset-bottom, 0px))',
         }}
       >
-        {navItems
-          .filter((item) => ['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
-          .map((item) => (
+        {isVetOrGrumer ? (
+          <>
+            {vetPrimaryMobileTabs.map((item) => {
+              const Icon = item.icon
+              const isActive = aktivan === item.id && !mobileMoreOpen
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`tab-item${isActive ? ' active' : ''}`}
+                  onClick={() => {
+                    setAktivan(item.id)
+                    setMobileMoreOpen(false)
+                  }}
+                >
+                  <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
+                  <span>{item.id === 'kartoni' ? 'Kartoni' : item.label}</span>
+                </button>
+              )
+            })}
             <button
-              key={item.id}
               type="button"
-              className={`tab-item${aktivan === item.id && !mobileMoreOpen ? ' active' : ''}`}
-              onClick={() => {
-                setAktivan(item.id)
-                setMobileMoreOpen(false)
-              }}
+              className={`tab-item${mobileMoreOpen || vetOverflowActive ? ' active' : ''}`}
+              onClick={() => setMobileMoreOpen((o) => !o)}
+              aria-expanded={mobileMoreOpen}
             >
-              <span style={{ fontSize: '17px', lineHeight: 1 }}>{item.icon}</span>
-              <span>{item.label}</span>
+              {mobileMoreOpen ? <X className="w-[18px] h-[18px]" aria-hidden="true" /> : <Menu className="w-[18px] h-[18px]" aria-hidden="true" />}
+              <span>Moduli</span>
             </button>
-          ))}
-        <button
-          type="button"
-          className={`tab-item${mobileMoreOpen || !['pregled', 'termini', 'usluge', 'lager'].includes(aktivan) ? ' active' : ''}`}
-          onClick={() => setMobileMoreOpen((o) => !o)}
-          aria-expanded={mobileMoreOpen}
-        >
-          <span style={{ fontSize: '17px', lineHeight: 1 }}>☰</span>
-          <span>Više</span>
-        </button>
+          </>
+        ) : (
+          <>
+            {navItems
+              .filter((item) => ['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
+              .map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`tab-item${aktivan === item.id && !mobileMoreOpen ? ' active' : ''}`}
+                  onClick={() => {
+                    setAktivan(item.id)
+                    setMobileMoreOpen(false)
+                  }}
+                >
+                  <span style={{ fontSize: '17px', lineHeight: 1 }}>{item.icon}</span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            <button
+              type="button"
+              className={`tab-item${mobileMoreOpen || !['pregled', 'termini', 'usluge', 'lager'].includes(aktivan) ? ' active' : ''}`}
+              onClick={() => setMobileMoreOpen((o) => !o)}
+              aria-expanded={mobileMoreOpen}
+            >
+              <span style={{ fontSize: '17px', lineHeight: 1 }}>☰</span>
+              <span>Više</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   )

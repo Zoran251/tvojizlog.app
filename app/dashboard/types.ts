@@ -61,6 +61,39 @@ export type RecenzijaRow = {
   salon_clients: { ime: string } | null
 }
 
+export type PetRow = {
+  id: string
+  business_id: string
+  client_id: string | null
+  name: string
+  species: 'pas' | 'macka' | 'ostalo' | 'kosa' | 'koza' | 'tretman'
+  breed: string | null
+  weight_kg: number | null
+  allergies_behavior: string | null
+  consent_id: string | null
+  retention_until: string | null
+  created_at: string
+  updated_at: string
+  salon_clients?: { id?: string; ime: string; telefon: string } | null
+}
+
+export type VisitRecordRow = {
+  id: string
+  business_id: string
+  appointment_id: string | null
+  pet_id: string | null
+  client_id: string | null
+  performed_by: string | null
+  summary: string
+  findings: string | null
+  recommendation: string | null
+  next_check_date: string | null
+  created_at: string
+  updated_at: string
+  pets?: { id?: string; name: string; species?: string | null; breed?: string | null } | null
+  zaposleni?: { id?: string; ime: string } | null
+}
+
 export type DashboardStyles = {
   gold: string
   goldFaint: string
