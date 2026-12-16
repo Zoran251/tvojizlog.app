@@ -7,7 +7,16 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: ['/', '/blog', '/frizeri', '/kozmetika', '/grumeri', '/veterinari'],
+      allow: [
+        '/',
+        '/blog',
+        '/frizeri',
+        '/kozmetika',
+        '/grumeri',
+        '/veterinari',
+        '/api/og/salon/',
+        '/api/salon/logo/',
+      ],
       disallow: ['/dashboard', '/api', '/kupac', '/auth', '/admin', '/salon/'],
     },
     sitemap: `${baseUrl}/sitemap.xml`,

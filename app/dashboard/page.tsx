@@ -3528,6 +3528,20 @@ export default function Dashboard() {
         styles={dashboardStyles}
         resolvedSlug={resolvedSlug}
         kategorija={activeKategorija}
+        salonSeo={{
+          naziv: profil.naziv || salon?.naziv || 'Moj Salon',
+          tip: salon?.tip ?? null,
+          opis: profil.opis,
+          grad: profil.grad,
+          logo_url: profil.logo || salon?.logo_url || null,
+          boja_primarna: profil.boja_primarna,
+          boja_sekundarna: profil.boja_sekundarna,
+          boja_akcent: profil.boja_akcent,
+          usluge: usluge
+            .filter((u) => u.aktivan !== false)
+            .map((u) => ({ naziv: u.naziv, opis: u.opis })),
+        }}
+        onOpenNalog={() => setAktivan('nalog')}
         qrLoading={qrLoading}
         qrError={qrError}
         qrDataUrl={qrDataUrl}

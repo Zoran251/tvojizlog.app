@@ -11,6 +11,13 @@ import {
   type SalonKategorija,
 } from '@/lib/salon-categories'
 import { buildSalonCanonicalPath, CANONICAL_SITE_URL } from '@/lib/public-site-url'
+import {
+  buildSalonLogoProxyUrl,
+  buildSalonOgImageUrl,
+  buildSalonSeoDescription,
+  buildSalonSeoTitle,
+  resolveSalonOccupationLabel,
+} from '@/lib/salon-seo'
 import SalonLandingClient from '@/app/salon/[slug]/salon-landing-client'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
 import type { RecenzijaItem, Salon, Usluga } from '@/app/salon/[slug]/types'
@@ -168,16 +175,42 @@ function buildSalonJsonLd(
   recenzije: RecenzijaItem[],
 ) {
   const catMeta = getCategoryMeta(category)
+  const { occupation } = resolveSalonOccupationLabel(salon)
+  const cleanSlug = (salon.slug || '').trim().toLowerCase()
+  const logoProxyUrl = buildSalonLogoProxyUrl(salon, cleanSlug, CANONICAL_SITE_URL)
+  const ogBannerUrl = buildSalonOgImageUrl(salon, cleanSlug, CANONICAL_SITE_URL)
+  const seoDescription = buildSalonSeoDescription(salon, usluge)
+
   const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': catMeta.schemaType,
+    '@id': `${canonicalUrl}#business`,
     name: salon.naziv,
     url: canonicalUrl,
-    description:
-      salon.opis || `Online zakazivanje termina u ${salon.naziv} (${catMeta.label}).`,
+    description: seoDescription,
+    logo: {
+      '@type': 'ImageObject',
+      url: logoProxyUrl,
+      width: 400,
+      height: 400,
+      caption: `${salon.naziv} logo`,
+    },
+    image: [ogBannerUrl, logoProxyUrl],
+    knowsAbout: Array.from(
+      new Set([
+        occupation,
+        catMeta.label,
+        ...usluge.slice(0, 6).map((u) => u.naziv).filter(Boolean),
+      ]),
+    ),
   }
   if (salon.telefon) schema.telephone = salon.telefon
-  if (salon.logo_url && /^https?:\/\//i.test(salon.logo_url)) schema.image = salon.logo_url
+  if (salon.grad) {
+    schema.areaServed = {
+      '@type': 'City',
+      name: salon.grad,
+    }
+  }
   if (salon.adresa || salon.grad) {
     schema.address = {
       '@type': 'PostalAddress',
@@ -286,11 +319,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       if (bundle.salon) {
         const canonPath = buildSalonCanonicalPath(bundle.salon, seg1)
         const canonUrl = `${CANONICAL_SITE_URL}${canonPath}`
-        const salonCatMeta = getCategoryMeta(bundle.salon.kategorija)
-        const title = `${bundle.salon.naziv} — ${salonCatMeta.label}${bundle.salon.grad ? ` · ${bundle.salon.grad}` : ''} | Tvoj Izlog`
-        const description =
-          bundle.salon.opis ||
-          `Online zakazivanje termina u ${bundle.salon.naziv} (${salonCatMeta.label}${bundle.salon.grad ? `, ${bundle.salon.grad}` : ''}).`
+        const { occupation } = resolveSalonOccupationLabel(bundle.salon)
+        const title = buildSalonSeoTitle(bundle.salon)
+        const description = buildSalonSeoDescription(bundle.salon, bundle.usluge)
+        const ogImageUrl = buildSalonOgImageUrl(bundle.salon, seg1, CANONICAL_SITE_URL)
         return {
           title,
           description,
@@ -299,10 +331,24 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
             title,
             description,
             url: canonUrl,
+            siteName: 'Tvoj Izlog',
+            locale: 'sr_Latn',
             type: 'website',
-            ...(bundle.salon.logo_url && /^https?:\/\//i.test(bundle.salon.logo_url)
-              ? { images: [{ url: bundle.salon.logo_url, alt: bundle.salon.naziv }] }
-              : {}),
+            images: [
+              {
+                url: ogImageUrl,
+                width: 1200,
+                height: 630,
+                type: 'image/png',
+                alt: `${bundle.salon.naziv} — ${occupation}`,
+              },
+            ],
+          },
+          twitter: {
+            card: 'summary_large_image',
+            title,
+            description,
+            images: [ogImageUrl],
           },
           robots: { index: true, follow: true },
         }
