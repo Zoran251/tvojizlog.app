@@ -60,6 +60,7 @@ interface AnalitikaTabProps {
   setRashodGreska: (v: string) => void
   dodajRashod: () => Promise<void>
   obrisiRashod: (id: string) => Promise<void>
+  isVetOrGrumer?: boolean
 }
 
 export default function AnalitikaTab({
@@ -86,6 +87,7 @@ export default function AnalitikaTab({
   setRashodGreska,
   dodajRashod,
   obrisiRashod,
+  isVetOrGrumer = false,
 }: AnalitikaTabProps) {
   const { gold, goldFaint, goldBorder, muted, text, inputStyle, labelStyle, cardStyle, btnGold, btnOutline } = styles
   const [manualReferralUrl, setManualReferralUrl] = React.useState('')
@@ -246,8 +248,40 @@ export default function AnalitikaTab({
   const verniLista = [...verniMapa.values()].sort((a, b) => b.promet - a.promet || b.broj - a.broj).slice(0, 15)
   const maxVerniPromet = verniLista.length > 0 ? Math.max(...verniLista.map((v) => v.promet), 1) : 1
 
+  const weeklyBarDays = React.useMemo(() => {
+    const dayLabels = ['Ned', 'Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub']
+    const buckets: { key: string; label: string; count: number }[] = []
+    const base = new Date()
+    for (let offset = 5; offset >= 0; offset -= 1) {
+      const d = new Date(base)
+      d.setDate(base.getDate() - offset)
+      const yyyy = d.getFullYear()
+      const mm = String(d.getMonth() + 1).padStart(2, '0')
+      const dd = String(d.getDate()).padStart(2, '0')
+      buckets.push({
+        key: `${yyyy}-${mm}-${dd}`,
+        label: dayLabels[d.getDay()],
+        count: 0,
+      })
+    }
+    const map = new Map(buckets.map((b) => [b.key, b]))
+    for (const t of termini) {
+      if (t.status === 'otkazan' || t.status === 'nije_dosao') continue
+      const dt = new Date(t.datum_vrijeme)
+      if (Number.isNaN(dt.getTime())) continue
+      const yyyy = dt.getFullYear()
+      const mm = String(dt.getMonth() + 1).padStart(2, '0')
+      const dd = String(dt.getDate()).padStart(2, '0')
+      const found = map.get(`${yyyy}-${mm}-${dd}`)
+      if (found) found.count += 1
+    }
+    return buckets
+  }, [termini])
+  const weeklyBarTotal = weeklyBarDays.reduce((sum, b) => sum + b.count, 0)
+  const weeklyBarMax = Math.max(...weeklyBarDays.map((b) => b.count), 1)
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className={isVetOrGrumer ? 'space-y-5 sm:space-y-6' : undefined} style={isVetOrGrumer ? undefined : { display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {(Object.keys(periodLabels) as AnalitikaPeriod[]).map((p) => (
           <button
@@ -261,29 +295,99 @@ export default function AnalitikaTab({
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '12px' }}>
-        <div style={{ ...cardStyle, textAlign: 'center' }}>
-          <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>PRIHOD</div>
-          <div style={{ fontSize: '24px', fontWeight: 600, color: '#4caf81' }}>
-            {prihod.toLocaleString()} <span style={{ fontSize: '14px' }}>RSD</span>
+      {isVetOrGrumer ? (
+        <>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+            {[
+              { label: `Ukupan prihod (${periodLabels[analitikaPeriod].toLowerCase()})`, value: `${prihod.toLocaleString('sr-Latn-RS')} RSD` },
+              { label: 'Rashodi / Materijal', value: `${ukupanRashod.toLocaleString('sr-Latn-RS')} RSD` },
+              { label: 'Neto dobit', value: `${profit.toLocaleString('sr-Latn-RS')} RSD` },
+              { label: 'Broj usluga / pacijenata', value: String(relevantTermini.length) },
+            ].map((s) => (
+              <div
+                key={s.label}
+                className="bg-[#111111] border border-white/[0.08] rounded-xl p-4 sm:p-5"
+              >
+                <div className="text-[11px] sm:text-xs font-medium text-[#f5f0e8]/55 mb-2 leading-snug">
+                  {s.label}
+                </div>
+                <div className="text-lg sm:text-2xl font-semibold text-[#D4AF37] tabular-nums">
+                  {s.value}
+                </div>
+              </div>
+            ))}
           </div>
-          <div style={{ fontSize: '11px', color: muted, marginTop: '4px' }}>{relevantTermini.length} potvrđenih termina</div>
-        </div>
-        <div style={{ ...cardStyle, textAlign: 'center' }}>
-          <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>RASHOD</div>
-          <div style={{ fontSize: '24px', fontWeight: 600, color: '#e07a7a' }}>
-            {ukupanRashod.toLocaleString()} <span style={{ fontSize: '14px' }}>RSD</span>
+
+          <div className="bg-[#111111] border border-white/[0.08] rounded-xl p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <div>
+                <h2 className="text-base font-semibold text-[#f5f0e8]">
+                  Analitika posjeta i prometa po danima
+                </h2>
+                <p className="text-xs text-[#f5f0e8]/50 mt-0.5">
+                  {salon?.naziv || 'Moj Izlog'} · Pregled zakazanih termina u posljednjih 6 dana
+                </p>
+              </div>
+              <span className="text-xs text-[#f5f0e8]/55 tabular-nums">
+                Ukupno: {weeklyBarTotal} posjeta
+              </span>
+            </div>
+
+            <div className="grid grid-cols-6 gap-3 sm:gap-5 items-end h-44 pt-4 border-b border-white/[0.08] pb-3">
+              {weeklyBarDays.map((day) => {
+                const pct = day.count === 0 ? 6 : Math.max(12, Math.round((day.count / weeklyBarMax) * 100))
+                return (
+                  <div key={day.key} className="flex flex-col items-center justify-end h-full gap-2">
+                    <span className="text-xs font-mono text-[#D4AF37] tabular-nums">{day.count}</span>
+                    <div className="w-full max-w-[44px] flex-1 flex items-end">
+                      <div
+                        className={`w-full rounded-t-md transition-all duration-300 ${
+                          day.count > 0
+                            ? 'bg-gradient-to-b from-[#D4AF37] to-[#8F7017]'
+                            : 'bg-white/[0.06]'
+                        }`}
+                        style={{ height: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-6 gap-3 sm:gap-5 pt-2.5 text-center">
+              {weeklyBarDays.map((day) => (
+                <div key={day.key} className="text-xs text-[#f5f0e8]/60 font-medium">
+                  {day.label}
+                </div>
+              ))}
+            </div>
           </div>
-          <div style={{ fontSize: '11px', color: muted, marginTop: '4px' }}>{relevantRashodi.length} stavki</div>
-        </div>
-        <div style={{ ...cardStyle, textAlign: 'center' }}>
-          <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>PROFIT</div>
-          <div style={{ fontSize: '24px', fontWeight: 600, color: profit >= 0 ? gold : '#e07a7a' }}>
-            {profit.toLocaleString()} <span style={{ fontSize: '14px' }}>RSD</span>
+        </>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '12px' }}>
+          <div style={{ ...cardStyle, textAlign: 'center' }}>
+            <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>PRIHOD</div>
+            <div style={{ fontSize: '24px', fontWeight: 600, color: '#4caf81' }}>
+              {prihod.toLocaleString()} <span style={{ fontSize: '14px' }}>RSD</span>
+            </div>
+            <div style={{ fontSize: '11px', color: muted, marginTop: '4px' }}>{relevantTermini.length} potvrđenih termina</div>
           </div>
-          <div style={{ fontSize: '11px', color: muted, marginTop: '4px' }}>prihod − rashod</div>
+          <div style={{ ...cardStyle, textAlign: 'center' }}>
+            <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>RASHOD</div>
+            <div style={{ fontSize: '24px', fontWeight: 600, color: '#e07a7a' }}>
+              {ukupanRashod.toLocaleString()} <span style={{ fontSize: '14px' }}>RSD</span>
+            </div>
+            <div style={{ fontSize: '11px', color: muted, marginTop: '4px' }}>{relevantRashodi.length} stavki</div>
+          </div>
+          <div style={{ ...cardStyle, textAlign: 'center' }}>
+            <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>PROFIT</div>
+            <div style={{ fontSize: '24px', fontWeight: 600, color: profit >= 0 ? gold : '#e07a7a' }}>
+              {profit.toLocaleString()} <span style={{ fontSize: '14px' }}>RSD</span>
+            </div>
+            <div style={{ fontSize: '11px', color: muted, marginTop: '4px' }}>prihod − rashod</div>
+          </div>
         </div>
-      </div>
+      )}
 
       <div style={cardStyle}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '10px' }}>Preporuke i popusti</h3>

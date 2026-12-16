@@ -2127,31 +2127,74 @@ export default function Dashboard() {
   }
 
   // Stiilo definicije
-  const inputStyle: React.CSSProperties = {
-    outline: 'none', width: '100%', fontSize: '14px', background: '#1a1a1a',
-    border: `0.5px solid ${goldBorder}`, color: text, padding: '12px 14px',
-    borderRadius: '10px', fontFamily: 'sans-serif'
-  }
+  const effectiveGoldBorder = isVetOrGrumer ? 'rgba(255,255,255,0.08)' : goldBorder
+  const inputStyle: React.CSSProperties = isVetOrGrumer
+    ? {
+        outline: 'none',
+        width: '100%',
+        fontSize: '14px',
+        background: '#080808',
+        border: '1px solid rgba(255,255,255,0.12)',
+        color: text,
+        padding: '10px 14px',
+        borderRadius: '10px',
+        fontFamily: 'sans-serif',
+      }
+    : {
+        outline: 'none', width: '100%', fontSize: '14px', background: '#1a1a1a',
+        border: `0.5px solid ${goldBorder}`, color: text, padding: '12px 14px',
+        borderRadius: '10px', fontFamily: 'sans-serif'
+      }
   const labelStyle: React.CSSProperties = {
     fontSize: '11px', color: muted, display: 'block', marginBottom: '5px', letterSpacing: '.3px'
   }
-  const cardStyle: React.CSSProperties = {
-    background: '#161616', border: `0.5px solid ${goldBorder}`, borderRadius: '16px', padding: '24px'
-  }
-  const btnGold: React.CSSProperties = {
-    background: `linear-gradient(135deg,${gold},#b8960c)`, color: '#0a0a0a',
-    border: 'none', padding: '10px 20px', borderRadius: '10px',
-    fontWeight: 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'sans-serif'
-  }
-  const btnOutline: React.CSSProperties = {
-    background: 'transparent', color: muted, border: `0.5px solid ${goldBorder}`,
-    padding: '10px 20px', borderRadius: '10px', fontSize: '13px',
-    cursor: 'pointer', fontFamily: 'sans-serif'
-  }
+  const cardStyle: React.CSSProperties = isVetOrGrumer
+    ? {
+        background: '#111111',
+        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: '12px',
+        padding: '24px',
+      }
+    : {
+        background: '#161616', border: `0.5px solid ${goldBorder}`, borderRadius: '16px', padding: '24px'
+      }
+  const btnGold: React.CSSProperties = isVetOrGrumer
+    ? {
+        background: '#D4AF37',
+        color: '#080808',
+        border: 'none',
+        padding: '10px 18px',
+        borderRadius: '8px',
+        fontWeight: 600,
+        fontSize: '13px',
+        cursor: 'pointer',
+        fontFamily: 'sans-serif',
+      }
+    : {
+        background: `linear-gradient(135deg,${gold},#b8960c)`, color: '#0a0a0a',
+        border: 'none', padding: '10px 20px', borderRadius: '10px',
+        fontWeight: 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'sans-serif'
+      }
+  const btnOutline: React.CSSProperties = isVetOrGrumer
+    ? {
+        background: 'transparent',
+        color: 'rgba(245,240,232,0.75)',
+        border: '1px solid rgba(255,255,255,0.14)',
+        padding: '10px 18px',
+        borderRadius: '8px',
+        fontSize: '13px',
+        cursor: 'pointer',
+        fontFamily: 'sans-serif',
+      }
+    : {
+        background: 'transparent', color: muted, border: `0.5px solid ${goldBorder}`,
+        padding: '10px 20px', borderRadius: '10px', fontSize: '13px',
+        cursor: 'pointer', fontFamily: 'sans-serif'
+      }
   const dashboardStyles: DashboardStyles = {
     gold,
     goldFaint,
-    goldBorder,
+    goldBorder: effectiveGoldBorder,
     muted,
     text,
     inputStyle,
@@ -3677,6 +3720,7 @@ export default function Dashboard() {
         setRashodGreska={setRashodGreska}
         dodajRashod={dodajRashod}
         obrisiRashod={obrisiRashod}
+        isVetOrGrumer={isVetOrGrumer}
       />
     ),
     nalog: renderNalog,
@@ -3785,41 +3829,60 @@ export default function Dashboard() {
   const vetOverflowActive = !vetPrimaryMobileIds.includes(aktivan)
 
   return (
-    <div style={{ background: isVetOrGrumer ? '#080808' : '#0a0a0a', minHeight: '100vh', color: '#f5f0e8', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}>
-      <style>{`
-        @keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
-        @keyframes spin{to{transform:rotate(360deg)}}
-        *{box-sizing:border-box;margin:0;padding:0}
-        input,select,textarea{outline:none;font-family:sans-serif;color:#f5f0e8}
-        input:focus,select:focus,textarea:focus{border-color:rgba(212,175,55,.6)!important}
-        select option{background:#1a1a1a;color:#f5f0e8}
-        .nav-item{cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;transition:all .2s;font-size:14px;color:rgba(245,240,232,.5);border:0.5px solid transparent}
-        .nav-item:hover{background:rgba(212,175,55,.06);color:rgba(245,240,232,.8)}
-        .nav-item.active{background:rgba(212,175,55,.12);color:#d4af37;border-color:rgba(212,175,55,.2)}
-        .tab-item{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;flex:1;min-height:48px;font-size:10px;color:rgba(245,240,232,.55);transition:color .2s;text-align:center;background:none;border:none;font-family:sans-serif}
-        .tab-item.active{color:#d4af37;font-weight:600}
-        @media(min-width:769px){.mobile-tabs,.dash-mobile-more-backdrop,.dash-mobile-more-sheet{display:none!important}}
-        @media(max-width:768px){
-          .sidebar{display:none!important}
-          .mobile-tabs{display:flex!important}
-          .dash-nav{padding:10px 14px!important;gap:8px}
-          .dash-nav-right{gap:8px!important}
-          .dash-nav-salon-name{display:none!important}
-          .dash-notif-dropdown{position:fixed!important;left:12px!important;right:12px!important;top:62px!important;width:auto!important;max-height:70vh!important}
-          .dash-content{padding:14px!important;padding-bottom:92px!important}
-          .dash-modal-card{padding:18px 16px!important}
-          input,select,textarea{font-size:16px!important}
-        }
-        @media(max-width:640px){
-          .dash-lager-row{grid-template-columns:1fr!important}
-        }
-      `}</style>
+    <div
+      className={isVetOrGrumer ? 'min-h-screen bg-[#080808] text-[#f5f0e8] flex flex-col' : 'beauty-dash'}
+      style={isVetOrGrumer ? undefined : { background: '#0a0a0a', minHeight: '100vh', color: '#f5f0e8', fontFamily: 'sans-serif', display: 'flex', flexDirection: 'column' }}
+    >
+      {isVetOrGrumer ? (
+        <style>{`
+          @keyframes spin{to{transform:rotate(360deg)}}
+          input:focus,select:focus,textarea:focus{border-color:rgba(212,175,55,.6)!important}
+          select option{background:#111111;color:#f5f0e8}
+          @media(max-width:768px){
+            .dash-notif-dropdown{position:fixed!important;left:12px!important;right:12px!important;top:64px!important;width:auto!important;max-height:70vh!important}
+            .dash-modal-card{padding:18px 16px!important}
+            input,select,textarea{font-size:16px!important}
+          }
+          @media(max-width:640px){
+            .dash-lager-row{grid-template-columns:1fr!important}
+          }
+        `}</style>
+      ) : (
+        <style>{`
+          @keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+          @keyframes spin{to{transform:rotate(360deg)}}
+          *{box-sizing:border-box;margin:0;padding:0}
+          input,select,textarea{outline:none;font-family:sans-serif;color:#f5f0e8}
+          input:focus,select:focus,textarea:focus{border-color:rgba(212,175,55,.6)!important}
+          select option{background:#1a1a1a;color:#f5f0e8}
+          .nav-item{cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;transition:all .2s;font-size:14px;color:rgba(245,240,232,.5);border:0.5px solid transparent}
+          .nav-item:hover{background:rgba(212,175,55,.06);color:rgba(245,240,232,.8)}
+          .nav-item.active{background:rgba(212,175,55,.12);color:#d4af37;border-color:rgba(212,175,55,.2)}
+          .tab-item{cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;flex:1;min-height:48px;font-size:10px;color:rgba(245,240,232,.55);transition:color .2s;text-align:center;background:none;border:none;font-family:sans-serif}
+          .tab-item.active{color:#d4af37;font-weight:600}
+          @media(min-width:769px){.mobile-tabs,.dash-mobile-more-backdrop,.dash-mobile-more-sheet{display:none!important}}
+          @media(max-width:768px){
+            .sidebar{display:none!important}
+            .mobile-tabs{display:flex!important}
+            .dash-nav{padding:10px 14px!important;gap:8px}
+            .dash-nav-right{gap:8px!important}
+            .dash-nav-salon-name{display:none!important}
+            .dash-notif-dropdown{position:fixed!important;left:12px!important;right:12px!important;top:62px!important;width:auto!important;max-height:70vh!important}
+            .dash-content{padding:14px!important;padding-bottom:92px!important}
+            .dash-modal-card{padding:18px 16px!important}
+            input,select,textarea{font-size:16px!important}
+          }
+          @media(max-width:640px){
+            .dash-lager-row{grid-template-columns:1fr!important}
+          }
+        `}</style>
+      )}
 
       <nav
-        className={isVetOrGrumer ? 'dash-nav border-b border-white/[0.08] bg-[#080808]/95 backdrop-blur-md' : 'dash-nav'}
+        className={isVetOrGrumer ? 'sticky top-0 z-40 h-14 sm:h-16 px-4 sm:px-6 border-b border-white/[0.08] bg-[#080808]/95 backdrop-blur-md flex items-center justify-between gap-4' : 'dash-nav'}
         style={
           isVetOrGrumer
-            ? { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 24px', position: 'sticky', top: 0, zIndex: 100 }
+            ? undefined
             : { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 24px', borderBottom: '0.5px solid rgba(212,175,55,.2)', background: 'rgba(10,10,10,.97)', position: 'sticky', top: 0, zIndex: 100 }
         }
       >
@@ -3906,7 +3969,7 @@ export default function Dashboard() {
                   maxHeight: 'min(420px, 70vh)',
                   overflowY: 'auto',
                   background: '#141414',
-                  border: `0.5px solid ${goldBorder}`,
+                  border: `0.5px solid ${effectiveGoldBorder}`,
                   borderRadius: '14px',
                   boxShadow: '0 16px 48px rgba(0,0,0,.55)',
                   zIndex: 200,
@@ -4024,57 +4087,57 @@ export default function Dashboard() {
             // eslint-disable-next-line @next/next/no-img-element -- mali logo u headeru
             <img src={profil.logo} alt="logo" style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover' }} />
           )}
-          <span className="dash-nav-salon-name" style={{ fontSize: '13px', color: muted }}>{salon?.naziv}</span>
-          <div style={{ width: '36px', height: '36px', background: `linear-gradient(135deg,${gold},#b8960c)`, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600, color: '#0a0a0a', cursor: 'pointer', flexShrink: 0 }}>
+          <span className={isVetOrGrumer ? 'hidden sm:inline text-xs text-[#f5f0e8]/55' : 'dash-nav-salon-name'} style={isVetOrGrumer ? undefined : { fontSize: '13px', color: muted }}>{salon?.naziv}</span>
+          <div style={{ width: '36px', height: '36px', background: isVetOrGrumer ? '#D4AF37' : `linear-gradient(135deg,${gold},#b8960c)`, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', fontWeight: 600, color: '#080808', cursor: 'pointer', flexShrink: 0 }}>
             {salon?.naziv?.charAt(0)?.toUpperCase() || 'T'}
           </div>
         </div>
       </nav>
 
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className={isVetOrGrumer ? 'flex-1 flex flex-col lg:flex-row' : undefined} style={isVetOrGrumer ? undefined : { display: 'flex', flex: 1, overflow: 'hidden' }}>
         {isVetOrGrumer ? (
-          <aside className="sidebar w-[250px] shrink-0 border-r border-white/[0.08] bg-[#0a0a0a] flex flex-col justify-between p-4 sticky top-[61px] h-[calc(100vh-61px)] overflow-y-auto">
-            <div>
-              <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-[#111111] border border-white/[0.08]">
-                <div className="text-sm font-semibold text-[#f5f0e8] truncate">{salon?.naziv || 'Moj Izlog'}</div>
-                <div className="text-[11px] text-[#f5f0e8]/50 mt-0.5 truncate">
-                  {profil.grad ? `${profil.grad} · ` : ''}
-                  {isVet ? 'Veterinarski / Pet modul' : 'Gruming / Pet modul'}
-                </div>
+          <aside className="hidden lg:flex lg:flex-col lg:w-[252px] border-r border-white/[0.08] bg-[#0B0B0B] shrink-0 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)]">
+            <div className="px-4 py-4 border-b border-white/[0.08]">
+              <div className="text-sm font-semibold text-[#f5f0e8] truncate">
+                {salon?.naziv || 'Moj Izlog'}
               </div>
-
-              <div className="space-y-1">
-                {vetGrumerNavItems.map((item) => {
-                  const Icon = item.icon
-                  const isActive = aktivan === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setAktivan(item.id)}
-                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer text-left ${
-                        isActive
-                          ? 'bg-[#D4AF37]/12 text-[#D4AF37] border border-[#D4AF37]/25'
-                          : 'text-[#f5f0e8]/60 hover:text-[#f5f0e8] hover:bg-white/[0.04] border border-transparent'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  )
-                })}
+              <div className="text-xs text-[#f5f0e8]/50 mt-0.5 truncate">
+                {profil.grad ? `${profil.grad} · ` : ''}
+                {isVet ? 'Veterinarski / Pet modul' : 'Gruming / Pet modul'}
               </div>
             </div>
 
-            <div className="pt-4 mt-4 border-t border-white/[0.08] space-y-2">
-              <div className="px-3.5 py-2.5 rounded-lg bg-[#D4AF37]/[0.06] border border-[#D4AF37]/15">
-                <div className="text-[10px] uppercase tracking-wider text-[#f5f0e8]/50">Plan</div>
+            <nav aria-label="Sekcije radne table" className="flex flex-col gap-1 p-2.5 flex-1 overflow-y-auto">
+              {vetGrumerNavItems.map((item) => {
+                const Icon = item.icon
+                const isActive = aktivan === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setAktivan(item.id)}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 text-left ${
+                      isActive
+                        ? 'bg-[#D4AF37]/12 text-[#D4AF37] border border-[#D4AF37]/25'
+                        : 'text-[#f5f0e8]/65 hover:text-[#f5f0e8] hover:bg-white/[0.04] border border-transparent'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                )
+              })}
+            </nav>
+
+            <div className="p-3 border-t border-white/[0.08] space-y-2">
+              <div className="px-3 py-2.5 rounded-lg bg-[#111111] border border-white/[0.08]">
+                <div className="text-[10px] uppercase tracking-wider text-[#f5f0e8]/45">Plan</div>
                 <div className="text-xs font-medium text-[#D4AF37] mt-0.5">Pro · 29,99 €/mj</div>
               </div>
               <button
                 type="button"
                 onClick={() => void handleOdjava()}
-                className="w-full text-left px-3.5 py-2 rounded-lg text-xs text-[#f5f0e8]/55 hover:text-[#f5f0e8] hover:bg-white/[0.04] transition-colors cursor-pointer"
+                className="w-full text-left px-3 py-2 rounded-lg text-xs text-[#f5f0e8]/55 hover:text-[#f5f0e8] hover:bg-white/[0.04] transition-colors cursor-pointer"
               >
                 Odjavi se
               </button>
@@ -4101,18 +4164,22 @@ export default function Dashboard() {
         )}
 
         <main
-          className={isVetOrGrumer ? 'dash-content flex-1 min-w-0 px-4 py-5 sm:p-6 lg:p-8 pb-28 md:pb-10 overflow-y-auto' : 'dash-content'}
+          className={isVetOrGrumer ? 'flex-1 min-w-0 px-4 pt-5 pb-24 sm:px-8 sm:py-8 lg:pb-8' : 'dash-content'}
           style={isVetOrGrumer ? undefined : { flex: 1, padding: '28px', overflowY: 'auto', paddingBottom: '80px' }}
         >
           {isVetOrGrumer ? (
-            <div className="max-w-5xl">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+            <div className="max-w-[1160px] mx-auto space-y-5 sm:space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-white/[0.08]">
                 <div>
-                  <div className="text-xs text-[#f5f0e8]/45 mb-1">
-                    Radna tabla / <span className="text-[#D4AF37]">{isVet ? 'Veterinarska stanica' : 'Gruming salon'}</span>
+                  <div className="text-xs text-[#f5f0e8]/55 mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="lg:hidden font-medium text-[#f5f0e8]">{salon?.naziv || 'Moj Izlog'}</span>
+                    <span className="lg:hidden text-[#f5f0e8]/30" aria-hidden="true">·</span>
+                    <span>
+                      Radna tabla / <span className="text-[#D4AF37]">{isVet ? 'Veterinarska stanica' : 'Gruming salon'}</span>
+                    </span>
                   </div>
                   <h1
-                    className="text-2xl sm:text-3xl font-bold tracking-tight text-[#f5f0e8]"
+                    className="text-2xl sm:text-3xl font-bold text-[#f5f0e8] tracking-tight"
                     style={{ fontFamily: 'Georgia, serif' }}
                   >
                     {activeVetNav.label}
@@ -4130,7 +4197,7 @@ export default function Dashboard() {
                       setShowNovaUsluga((prev) => !prev)
                       setUslugaGreska('')
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D4AF37] hover:bg-[#c5a028] text-[#080808] font-semibold text-xs px-4 py-2.5 transition-colors cursor-pointer shrink-0"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D4AF37] hover:bg-[#E8C95A] text-[#080808] font-semibold text-xs px-4 py-2.5 transition-colors cursor-pointer shrink-0"
                   >
                     {showNovaUsluga ? <X className="w-4 h-4" aria-hidden="true" /> : <Plus className="w-4 h-4" aria-hidden="true" />}
                     {showNovaUsluga ? 'Zatvori formu' : 'Kreiraj novu uslugu'}
@@ -4728,51 +4795,35 @@ export default function Dashboard() {
         </div>
       )}
 
-      {mobileMoreOpen && (
+      {isVetOrGrumer ? (
         <>
-          <div
-            className="dash-mobile-more-backdrop"
-            onClick={() => setMobileMoreOpen(false)}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.62)', zIndex: 190 }}
-          />
-          <div
-            className="dash-mobile-more-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Dodatna navigacija"
-            style={{
-              position: 'fixed',
-              left: 0,
-              right: 0,
-              bottom: 'calc(56px + env(safe-area-inset-bottom, 0px))',
-              background: isVetOrGrumer ? '#111111' : '#141414',
-              borderTop: isVetOrGrumer ? '1px solid rgba(255,255,255,0.1)' : '0.5px solid rgba(212,175,55,.28)',
-              borderTopLeftRadius: '18px',
-              borderTopRightRadius: '18px',
-              padding: '16px 16px 18px',
-              zIndex: 195,
-              boxShadow: '0 -16px 40px rgba(0,0,0,.6)',
-              maxHeight: '72vh',
-              overflowY: 'auto',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: gold, letterSpacing: '0.08em' }}>
-                {isVetOrGrumer ? 'SVI MODULI' : 'OSTALE SEKCIJE'}
-              </span>
-              <button
-                type="button"
+          {mobileMoreOpen && (
+            <>
+              <div
                 onClick={() => setMobileMoreOpen(false)}
-                style={{ ...btnOutline, padding: '6px 12px', fontSize: '12px' }}
+                className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+                aria-hidden="true"
+              />
+              <div
+                role="dialog"
+                aria-label="Svi moduli radne table"
+                className="lg:hidden fixed bottom-[64px] left-3 right-3 z-50 rounded-2xl bg-[#111111] border border-white/[0.12] p-3 shadow-2xl max-h-[72vh] overflow-y-auto"
               >
-                Zatvori
-              </button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginBottom: '14px' }}>
-              {isVetOrGrumer
-                ? vetGrumerNavItems.map((item) => {
+                <div className="flex items-center justify-between px-2 py-1.5 mb-2 border-b border-white/[0.08]">
+                  <span className="text-xs font-medium text-[#f5f0e8]/60">Svi moduli</span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMoreOpen(false)}
+                    className="p-1 text-[#f5f0e8]/60 hover:text-[#f5f0e8] cursor-pointer"
+                    aria-label="Zatvori meni"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 mb-3">
+                  {vetGrumerNavItems.map((item) => {
                     const Icon = item.icon
-                    const active = aktivan === item.id
+                    const isActive = aktivan === item.id
                     return (
                       <button
                         key={item.id}
@@ -4781,29 +4832,121 @@ export default function Dashboard() {
                           setAktivan(item.id)
                           setMobileMoreOpen(false)
                         }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '12px',
-                          borderRadius: '12px',
-                          border: `1px solid ${active ? gold : 'rgba(255,255,255,0.08)'}`,
-                          background: active ? 'rgba(212,175,55,.14)' : '#181818',
-                          color: active ? gold : text,
-                          fontSize: '13px',
-                          fontWeight: active ? 600 : 400,
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          fontFamily: 'sans-serif',
-                          minHeight: '44px',
-                        }}
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors cursor-pointer text-left ${
+                          isActive
+                            ? 'bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30'
+                            : 'text-[#f5f0e8]/75 hover:bg-white/[0.05] border border-transparent'
+                        }`}
                       >
-                        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+                        <Icon className="w-4 h-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+                        <span className="truncate">{item.label}</span>
                       </button>
                     )
-                  })
-                : navItems
+                  })}
+                </div>
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-[#080808] border border-white/[0.08]">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider text-[#f5f0e8]/45">Plan</div>
+                    <div className="text-xs font-medium text-[#D4AF37]">Pro · 29,99 €/mj</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMoreOpen(false)
+                      void handleOdjava()
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-red-500/35 text-xs text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
+                  >
+                    Odjavi se
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          <nav
+            aria-label="Mobilna navigacija radne table"
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] bg-[#0B0B0B]/95 backdrop-blur-md border-t border-white/[0.08] grid grid-cols-5 items-center"
+          >
+            {vetPrimaryMobileTabs.map((item) => {
+              const Icon = item.icon
+              const isActive = aktivan === item.id && !mobileMoreOpen
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setAktivan(item.id)
+                    setMobileMoreOpen(false)
+                  }}
+                  className={`flex flex-col items-center justify-center gap-0.5 h-full text-[11px] font-medium transition-colors cursor-pointer ${
+                    isActive ? 'text-[#D4AF37]' : 'text-[#f5f0e8]/55'
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate max-w-full px-1">{item.id === 'kartoni' ? 'Kartoni' : item.label}</span>
+                </button>
+              )
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileMoreOpen((v) => !v)}
+              aria-expanded={mobileMoreOpen}
+              className={`flex flex-col items-center justify-center gap-0.5 h-full text-[11px] font-medium transition-colors cursor-pointer ${
+                mobileMoreOpen || vetOverflowActive ? 'text-[#D4AF37]' : 'text-[#f5f0e8]/55'
+              }`}
+            >
+              {mobileMoreOpen ? (
+                <X className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Menu className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              )}
+              <span>Moduli</span>
+            </button>
+          </nav>
+        </>
+      ) : (
+        <>
+          {mobileMoreOpen && (
+            <>
+              <div
+                className="dash-mobile-more-backdrop"
+                onClick={() => setMobileMoreOpen(false)}
+                style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.62)', zIndex: 190 }}
+              />
+              <div
+                className="dash-mobile-more-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Dodatna navigacija"
+                style={{
+                  position: 'fixed',
+                  left: 0,
+                  right: 0,
+                  bottom: 'calc(56px + env(safe-area-inset-bottom, 0px))',
+                  background: '#141414',
+                  borderTop: '0.5px solid rgba(212,175,55,.28)',
+                  borderTopLeftRadius: '18px',
+                  borderTopRightRadius: '18px',
+                  padding: '16px 16px 18px',
+                  zIndex: 195,
+                  boxShadow: '0 -16px 40px rgba(0,0,0,.6)',
+                  maxHeight: '72vh',
+                  overflowY: 'auto',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: gold, letterSpacing: '0.08em' }}>OSTALE SEKCIJE</span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMoreOpen(false)}
+                    style={{ ...btnOutline, padding: '6px 12px', fontSize: '12px' }}
+                  >
+                    Zatvori
+                  </button>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginBottom: '14px' }}>
+                  {navItems
                     .filter((item) => !['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
                     .map((item) => {
                       const active = aktivan === item.id
@@ -4837,81 +4980,49 @@ export default function Dashboard() {
                         </button>
                       )
                     })}
-            </div>
-            <div style={{ padding: '12px 14px', borderRadius: '12px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.18)', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontSize: '10px', color: muted }}>PLAN</div>
-                <div style={{ fontSize: '13px', color: gold, fontWeight: 500 }}>Pro · 29,99 €/mj</div>
+                </div>
+                <div style={{ padding: '12px 14px', borderRadius: '12px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.18)', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontSize: '10px', color: muted }}>PLAN</div>
+                    <div style={{ fontSize: '13px', color: gold, fontWeight: 500 }}>Pro · 29,99 €/mj</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMoreOpen(false)
+                      void handleOdjava()
+                    }}
+                    style={{
+                      ...btnOutline,
+                      padding: '9px 14px',
+                      fontSize: '12px',
+                      color: '#ff8a8a',
+                      borderColor: 'rgba(220,80,80,.35)',
+                    }}
+                  >
+                    Odjavi se
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false)
-                  void handleOdjava()
-                }}
-                style={{
-                  ...btnOutline,
-                  padding: '9px 14px',
-                  fontSize: '12px',
-                  color: '#ff8a8a',
-                  borderColor: 'rgba(220,80,80,.35)',
-                }}
-              >
-                Odjavi se
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+            </>
+          )}
 
-      <div
-        className="mobile-tabs"
-        style={{
-          display: 'none',
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          background: isVetOrGrumer ? 'rgba(10,10,10,.98)' : 'rgba(14,14,14,.98)',
-          backdropFilter: 'blur(12px)',
-          borderTop: isVetOrGrumer ? '1px solid rgba(255,255,255,0.08)' : '0.5px solid rgba(212,175,55,.22)',
-          zIndex: 200,
-          paddingTop: '4px',
-          paddingBottom: 'max(6px, env(safe-area-inset-bottom, 0px))',
-        }}
-      >
-        {isVetOrGrumer ? (
-          <>
-            {vetPrimaryMobileTabs.map((item) => {
-              const Icon = item.icon
-              const isActive = aktivan === item.id && !mobileMoreOpen
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`tab-item${isActive ? ' active' : ''}`}
-                  onClick={() => {
-                    setAktivan(item.id)
-                    setMobileMoreOpen(false)
-                  }}
-                >
-                  <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
-                  <span>{item.id === 'kartoni' ? 'Kartoni' : item.label}</span>
-                </button>
-              )
-            })}
-            <button
-              type="button"
-              className={`tab-item${mobileMoreOpen || vetOverflowActive ? ' active' : ''}`}
-              onClick={() => setMobileMoreOpen((o) => !o)}
-              aria-expanded={mobileMoreOpen}
-            >
-              {mobileMoreOpen ? <X className="w-[18px] h-[18px]" aria-hidden="true" /> : <Menu className="w-[18px] h-[18px]" aria-hidden="true" />}
-              <span>Moduli</span>
-            </button>
-          </>
-        ) : (
-          <>
+          <div
+            className="mobile-tabs"
+            style={{
+              display: 'none',
+              position: 'fixed',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              background: 'rgba(14,14,14,.98)',
+              backdropFilter: 'blur(12px)',
+              borderTop: '0.5px solid rgba(212,175,55,.22)',
+              zIndex: 200,
+              paddingTop: '4px',
+              paddingBottom: 'max(6px, env(safe-area-inset-bottom, 0px))',
+            }}
+          >
             {navItems
               .filter((item) => ['pregled', 'termini', 'usluge', 'lager'].includes(item.id))
               .map((item) => (
@@ -4937,9 +5048,9 @@ export default function Dashboard() {
               <span style={{ fontSize: '17px', lineHeight: 1 }}>☰</span>
               <span>Više</span>
             </button>
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
