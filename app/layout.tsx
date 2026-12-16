@@ -47,6 +47,10 @@ export const metadata: Metadata = {
     description: "Tvoj biznis zaslužuje izlog. — platforma za salone, online zakazivanje i portal kupaca.",
     images: ["/twitter-image"],
   },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default async function RootLayout({
@@ -65,6 +69,7 @@ export default async function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
+        <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Context (llms.txt)" />
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{

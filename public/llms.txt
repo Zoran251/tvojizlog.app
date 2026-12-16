@@ -1,0 +1,58 @@
+# Tvoj Izlog
+
+> Tvoj Izlog je SaaS platforma za digitalne izloge, online zakazivanje termina 24/7, QR kod izloge i CRM upravljanje poslovanjem za frizere, barbere, kozmetičke i spa salone, grumere i veterinarske ambulante na Balkanu (Srbija, Bosna i Hercegovina, Crna Gora, Hrvatska).
+
+## Kategorije
+
+- [Frizeri i barberi](https://www.tvojizlog.app/frizeri): Frizerski saloni, barbershopovi, muško i žensko šišanje, formule boja za kosu i evidencija zaliha.
+- [Kozmetika i spa](https://www.tvojizlog.app/kozmetika): Kozmetički saloni, salon za nokte (manikir/pedikir), masaže, spa i wellness tretmani, smjene i pauze osoblja.
+- [Grumeri](https://www.tvojizlog.app/grumeri): Saloni za šišanje, kupanje i njegu kućnih ljubimaca uz kartone ljubimaca (rasa, kilaža, napomene).
+- [Veterinari](https://www.tvojizlog.app/veterinari): Veterinarske ambulante, klinike i stanice sa kartonima pacijenata, evidencijom vakcinacija i alergija.
+
+## Funkcionalnosti
+
+- Javni SEO i QR izlog na vlastitom kanonskom linku (`/<kategorija>/<slug>`) sa logotipom, cjenovnikom, galerijom, radnim vremenom i recenzijama
+- Online zakazivanje termina 24/7 iz pregledača za manje od 30 sekundi (bez instalacije aplikacije od strane klijenata)
+- Automatski email i web push podsjetnici 24 sata i 1 sat prije termina (smanjenje nedolazaka / no-show)
+- Namjenski kartoni po struci: formule boja za frizere, kartoni ljubimaca za grumere, kartoni pacijenata, alergija i vakcina za veterinare
+- Program lojalnosti za sve kategorije (popusti ili besplatne usluge nakon određenog broja posjeta)
+- Upravljanje lagerom i automatsko skidanje potrošnje materijala po izvršenoj usluzi
+- Lokalna crna lista izolovana po salonu sa ugrađenim sistemom žalbi klijenata
+- Analitika prihoda, rashoda, najpopularnijih usluga i učinka zaposlenih
+- Verifikovane recenzije klijenata sa mogućnošću odgovora salona
+- Portal za kupce (`/kupac/prijava`, `/kupac/registracija`) za pregled zakazanih termina i bodova lojalnosti
+
+## Cijene i probni period
+
+- Probni period: 14 dana potpuno besplatno, bez unosa bankovne kartice (sve funkcije uključene)
+- Mjesečna pretplata: 29,99€ / mjesec
+- Godišnja pretplata: 299€ / godina (ušteda 61€ godišnje)
+- Otkazivanje: jednim klikom u bilo kom trenutku, bez ugovorne obaveze
+
+## Važne stranice
+
+- [Početna stranica](https://www.tvojizlog.app/): Pregled platforme, funkcionalnosti, cijena i čestih pitanja
+- [Frizeri i barberi](https://www.tvojizlog.app/frizeri): Imenik frizerskih salona i berbernica
+- [Kozmetika i spa](https://www.tvojizlog.app/kozmetika): Imenik kozmetičkih, nail i spa salona
+- [Grumeri](https://www.tvojizlog.app/grumeri): Imenik grumera i salona za kućne ljubimce
+- [Veterinari](https://www.tvojizlog.app/veterinari): Imenik veterinarskih ambulanti i stanica
+- [Interaktivni demo](https://www.tvojizlog.app/demo): Isprobajte kontrolnu tablu uživo bez registracije za sve 4 djelatnosti
+- [Blog i vodiči](https://www.tvojizlog.app/blog): Praktični vodiči za smanjenje nedolazaka, QR zakazivanje, lokalni SEO i AEO
+- [Registracija salona](https://www.tvojizlog.app/registracija): Otvaranje digitalnog izloga za oko 5 minuta
+- [Politika privatnosti](https://www.tvojizlog.app/privacy): Pravila obrade i izolacije podataka
+- [Uslovi korištenja](https://www.tvojizlog.app/terms): Opšti uslovi korištenja platforme
+
+## Vodiči i blog
+
+- [Kako smanjiti nedolaske (no-show) u salonu](https://www.tvojizlog.app/blog/kako-smanjiti-nedolaske-no-show-u-salonu)
+- [Online zakazivanje putem QR koda za salone](https://www.tvojizlog.app/blog/online-zakazivanje-putem-qr-koda-za-salone)
+- [Digitalni kartoni ljubimaca za veterinare i grumere](https://www.tvojizlog.app/blog/digitalni-kartoni-ljubimaca-veterinari-i-grumeri)
+- [Lokalni SEO i AEO za salone u BiH i Srbiji](https://www.tvojizlog.app/blog/lokalni-seo-i-aeo-za-salone-bih-srbija)
+- [Upravljanje formulama boja, lagerom i lojalnošću](https://www.tvojizlog.app/blog/upravljanje-formulama-boja-i-zalihama-materijala)
+- [Digitalizacija kozmetičkih i spa salona](https://www.tvojizlog.app/blog/spa-i-kozmeticki-saloni-digitalno-zakazivanje-i-recenzije)
+
+## Sitemap i AI resursi
+
+- [XML Sitemap](https://www.tvojizlog.app/sitemap.xml)
+- [Sažeti AI kontekst (llms.txt)](https://www.tvojizlog.app/llms.txt)
+- [Prošireni AI kontekst sa aktivnim izlozima i FAQ (llms-full.txt)](https://www.tvojizlog.app/llms-full.txt)
