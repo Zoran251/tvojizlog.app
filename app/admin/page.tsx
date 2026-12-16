@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { fileToUslugaSlikaDataUrl } from '@/lib/usluga-slika'
 import { BrandLogo } from '@/components/brand-logo'
+import { inferSalonKategorija, SALON_CATEGORIES } from '@/lib/salon-categories'
+import { buildSalonCanonicalPath } from '@/lib/public-site-url'
 
 type AdminTab = 'saloni' | 'usluge' | 'lager' | 'termini' | 'zaposleni' | 'rashodi' | 'lojalnost' | 'kupci_crna_lista' | 'zalbe' | 'pretplate' | 'poruke'
 
@@ -1076,6 +1078,28 @@ export default function AdminPage() {
                         )
                       }
 
+                      if (aktivnaTabela === 'saloni' && f === 'kategorija') {
+                        const curKat = inferSalonKategorija({
+                          kategorija: forma[f],
+                          tip: forma.tip,
+                          naziv: forma.naziv,
+                        })
+                        return (
+                          <div key={f}>
+                            <label style={labelStyle}>KATEGORIJA (SEO)</label>
+                            <select
+                              style={inputStyle}
+                              value={curKat}
+                              onChange={e => setForma({ ...forma, [f]: e.target.value })}
+                            >
+                              {SALON_CATEGORIES.map((c) => (
+                                <option key={c.id} value={c.id}>{c.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )
+                      }
+
                       return (
                         <div key={f}>
                           <label style={labelStyle}>{f.toUpperCase()}</label>
@@ -1087,11 +1111,19 @@ export default function AdminPage() {
                     })}
                   </div>
                   )}
-                  {aktivnaTabela === 'saloni' && forma.slug && (
-                    <div style={{ marginTop: '12px', fontSize: '12px', color: muted }}>
-                      Stranica: <Link href={`/salon/${forma.slug}`} target="_blank" style={{ color: gold }}>/salon/{forma.slug}</Link>
-                    </div>
-                  )}
+                  {aktivnaTabela === 'saloni' && forma.slug && (() => {
+                    const canonPath = buildSalonCanonicalPath({
+                      slug: String(forma.slug),
+                      kategorija: String(forma.kategorija || ''),
+                      tip: String(forma.tip || ''),
+                      naziv: String(forma.naziv || ''),
+                    })
+                    return (
+                      <div style={{ marginTop: '12px', fontSize: '12px', color: muted }}>
+                        Stranica: <Link href={canonPath} target="_blank" style={{ color: gold }}>{canonPath}</Link>
+                      </div>
+                    )
+                  })()}
                   {aktivnaTabela === 'saloni' && forma.boja_sekundarna && (
                     <div style={{ marginTop: '14px', display: 'flex', gap: '8px', flexWrap: 'wrap', padding: '14px', borderRadius: '12px', background: forma.boja_sekundarna || '#121212', border: `0.5px solid ${goldBorder}` }}>
                       <span style={{ padding: '8px 14px', borderRadius: '8px', background: forma.boja_primarna || '#d4af37', color: '#0a0a0a', fontSize: '12px', fontWeight: 600 }}>Primarna</span>

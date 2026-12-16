@@ -1,3 +1,5 @@
+import { inferSalonKategorija, normalizeSalonKategorija } from './salon-categories'
+
 export const CANONICAL_SITE_URL = 'https://www.tvojizlog.app'
 
 function normalizePublicOrigin(raw: string): string {
@@ -41,14 +43,77 @@ export function getPublicSiteBase(): string {
   return CANONICAL_SITE_URL
 }
 
-export function buildSalonPublicUrl(slug: string, base?: string): string {
-  const cleanSlug = slug.trim().replace(/^\/+/, '')
-  const root = (base ?? getPublicSiteBase()).replace(/\/$/, '') || CANONICAL_SITE_URL
-  return `${root}/${cleanSlug}`
+export interface BuildSalonUrlOptions {
+  base?: string
+  kategorija?: string | null
+  tip?: string | null
+  naziv?: string | null
 }
 
-export function publicUrl(slug: string): string {
+/**
+ * Relativna putanja do javne stranice salona.
+ * Kada je poznata kategorija (ili tip/naziv), vraća `/<kategorija>/<slug>`.
+ */
+export function buildSalonPublicPath(
+  slug: string,
+  options?: { kategorija?: string | null; tip?: string | null; naziv?: string | null } | string | null,
+): string {
   const cleanSlug = slug.trim().replace(/^\/+/, '')
+  if (!cleanSlug) return '/'
+
+  let resolvedCat: string | null = null
+  if (typeof options === 'string') {
+    resolvedCat = normalizeSalonKategorija(options)
+  } else if (options) {
+    resolvedCat = options.kategorija
+      ? normalizeSalonKategorija(options.kategorija)
+      : options.tip || options.naziv
+        ? inferSalonKategorija({ tip: options.tip, naziv: options.naziv })
+        : null
+  }
+
+  return resolvedCat ? `/${resolvedCat}/${cleanSlug}` : `/${cleanSlug}`
+}
+
+export function buildSalonCanonicalPath(
+  salon: {
+    slug?: string | null
+    kategorija?: string | null
+    tip?: string | null
+    naziv?: string | null
+    opis?: string | null
+  },
+  fallbackSlug?: string,
+): string {
+  const cleanSlug = (salon.slug || fallbackSlug || '').trim().replace(/^\/+/, '')
+  if (!cleanSlug) return '/'
+  const kategorija = inferSalonKategorija(salon)
+  return `/${kategorija}/${cleanSlug}`
+}
+
+export function buildSalonPublicUrl(
+  slug: string,
+  baseOrOptions?: string | BuildSalonUrlOptions,
+  kategorija?: string | null,
+): string {
+  let base: string | undefined
+  let pathOpts: BuildSalonUrlOptions | string | null | undefined
+
+  if (typeof baseOrOptions === 'string' || baseOrOptions === undefined) {
+    base = baseOrOptions
+    pathOpts = kategorija
+  } else {
+    base = baseOrOptions.base
+    pathOpts = baseOrOptions
+  }
+
+  const root = (base ?? getPublicSiteBase()).replace(/\/$/, '') || CANONICAL_SITE_URL
+  const relPath = buildSalonPublicPath(slug, pathOpts)
+  return relPath === '/' ? root : `${root}${relPath}`
+}
+
+export function publicUrl(slug: string, kategorija?: string | null): string {
   const root = getPublicSiteBase().replace(/\/$/, '') || CANONICAL_SITE_URL
-  return cleanSlug ? `${root}/${cleanSlug}` : root
+  const relPath = buildSalonPublicPath(slug, kategorija)
+  return relPath === '/' ? root : `${root}${relPath}`
 }

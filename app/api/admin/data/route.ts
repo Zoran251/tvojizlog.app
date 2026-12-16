@@ -3,6 +3,8 @@ import { verifyPlatformAdmin } from '@/lib/admin-api-auth'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
 import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { isSafeImageUrl, isUuid } from '@/lib/validation'
+import { inferSalonKategorija, normalizeSalonKategorija } from '@/lib/salon-categories'
+import { buildSalonPublicUrl, CANONICAL_SITE_URL } from '@/lib/public-site-url'
 
 const ALLOWED_TABLES = [
   'saloni',
@@ -28,6 +30,7 @@ const EDITABLE_COLUMNS: Record<AllowedTable, readonly string[]> = {
     'telefon',
     'grad',
     'tip',
+    'kategorija',
     'aktivan',
     'opis',
     'adresa',
@@ -212,6 +215,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ data: enriched })
   }
 
+  if (table === 'saloni' && Array.isArray(data)) {
+    const normalizedSalons = data.map((r) => {
+      const row = r as Record<string, unknown>
+      return {
+        ...row,
+        kategorija: inferSalonKategorija({
+          kategorija: typeof row.kategorija === 'string' ? row.kategorija : null,
+          tip: typeof row.tip === 'string' ? row.tip : null,
+          naziv: typeof row.naziv === 'string' ? row.naziv : null,
+        }),
+      }
+    })
+    return NextResponse.json({ data: normalizedSalons })
+  }
+
   return NextResponse.json({ data: data || [] })
 }
 
@@ -246,11 +264,33 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: imgErr }, { status: 400 })
     }
 
+    if (typedTable === 'saloni' && 'kategorija' in insertData) {
+      if (insertData.kategorija === '' || insertData.kategorija === null) {
+        insertData.kategorija = inferSalonKategorija({
+          tip: typeof insertData.tip === 'string' ? insertData.tip : null,
+          naziv: typeof insertData.naziv === 'string' ? insertData.naziv : null,
+        })
+      } else {
+        const norm = normalizeSalonKategorija(insertData.kategorija)
+        if (!norm) {
+          return NextResponse.json({ error: 'Neispravna kategorija salona.' }, { status: 400 })
+        }
+        insertData.kategorija = norm
+      }
+    }
+
     if (Object.keys(insertData).length === 0) {
       return NextResponse.json({ error: 'Nema validnih polja za unos.' }, { status: 400 })
     }
 
-    const { data, error } = await admin.from(table).insert(insertData).select().single()
+    let { data, error } = await admin.from(table).insert(insertData).select().single()
+    if (error && typedTable === 'saloni' && /kategorija|column|schema cache/i.test(error.message)) {
+      const { kategorija: _k, ...legacyInsert } = insertData
+      void _k
+      const retry = await admin.from(table).insert(legacyInsert).select().single()
+      data = retry.data
+      error = retry.error
+    }
     if (error) {
       console.error('[admin/data] POST error:', error.message)
       return NextResponse.json({ error: 'Unos podatka nije uspio.' }, { status: 400 })
@@ -297,11 +337,48 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: imgErr }, { status: 400 })
     }
 
+    if (typedTable === 'saloni' && 'kategorija' in updateData) {
+      if (updateData.kategorija === '' || updateData.kategorija === null) {
+        delete updateData.kategorija
+      } else {
+        const norm = normalizeSalonKategorija(updateData.kategorija)
+        if (!norm) {
+          return NextResponse.json({ error: 'Neispravna kategorija salona.' }, { status: 400 })
+        }
+        updateData.kategorija = norm
+      }
+    }
+
+    if (typedTable === 'saloni' && ('kategorija' in updateData || 'slug' in updateData)) {
+      const { data: curSalon } = await admin
+        .from('saloni')
+        .select('slug, tip, naziv')
+        .eq('id', id)
+        .maybeSingle()
+      const effSlug = (typeof updateData.slug === 'string' ? updateData.slug : curSalon?.slug) || ''
+      const effKat =
+        normalizeSalonKategorija(updateData.kategorija) ||
+        inferSalonKategorija({
+          tip: (typeof updateData.tip === 'string' ? updateData.tip : curSalon?.tip) ?? null,
+          naziv: (typeof updateData.naziv === 'string' ? updateData.naziv : curSalon?.naziv) ?? null,
+        })
+      if (effSlug) {
+        updateData.landing_page = buildSalonPublicUrl(effSlug, CANONICAL_SITE_URL, effKat)
+      }
+    }
+
     if (Object.keys(updateData).length === 0) {
       return NextResponse.json({ error: 'Nema dozvoljenih polja za ažuriranje.' }, { status: 400 })
     }
 
-    const { data, error } = await admin.from(table).update(updateData).eq('id', id).select().single()
+    let { data, error } = await admin.from(table).update(updateData).eq('id', id).select().single()
+    if (error && typedTable === 'saloni' && /kategorija|column|schema cache/i.test(error.message)) {
+      const { kategorija: _k, ...legacyUpdate } = updateData
+      void _k
+      const retry = await admin.from(table).update(legacyUpdate).eq('id', id).select().single()
+      data = retry.data
+      error = retry.error
+    }
     if (error) {
       console.error('[admin/data] PATCH error:', error.message)
       return NextResponse.json({ error: 'Čuvanje izmjena nije uspjelo.' }, { status: 400 })

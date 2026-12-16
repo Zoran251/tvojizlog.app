@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { getSafeNextPath, parseSalonSlugFromPath } from '@/lib/safe-next-path'
+import { getSafeNextPath, isSalonPublicPath, parseSalonSlugFromPath } from '@/lib/safe-next-path'
 import type { AppealSummary, BlacklistStatus } from '@/lib/blacklist'
 import { BrandLogo } from '@/components/brand-logo'
 
@@ -25,7 +25,7 @@ type OAuthSessionResponse = {
 }
 
 function appendZakaziDestination(nextPath: string): string {
-  if (!nextPath.startsWith('/salon/')) return nextPath
+  if (!isSalonPublicPath(nextPath)) return nextPath
   return `${nextPath}?zakazi=1#salon-zakazivanje-forma`
 }
 
@@ -39,7 +39,7 @@ function AuthCallbackInner() {
   const nextPath = getSafeNextPath(rawNext)
   const rawIntent = searchParams.get('intent')
   const intent: 'salon' | 'customer' =
-    rawIntent === 'customer' || nextPath.startsWith('/salon/') || nextPath.startsWith('/kupac')
+    rawIntent === 'customer' || isSalonPublicPath(nextPath) || nextPath.startsWith('/kupac')
       ? 'customer'
       : 'salon'
   const refKod = (searchParams.get('ref') ?? '').trim().slice(0, 32)
@@ -176,7 +176,7 @@ function AuthCallbackInner() {
       if (!data.has_customer_profile) {
         const custParams = new URLSearchParams({ google: '1' })
         if (nextPath !== '/') custParams.set('next', nextPath)
-        if (nextPath.startsWith('/salon/')) custParams.set('zakazi', '1')
+        if (isSalonPublicPath(nextPath)) custParams.set('zakazi', '1')
         router.replace(`/kupac/registracija?${custParams.toString()}`)
         return
       }

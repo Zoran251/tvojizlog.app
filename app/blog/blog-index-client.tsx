@@ -316,10 +316,10 @@ export default function BlogIndexClient({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { href: '/frizer', title: 'Frizeri i barberi', desc: 'Online termini, formule boja i evidencija lagera.' },
+              { href: '/frizeri', title: 'Frizeri i barberi', desc: 'Online termini, formule boja i evidencija lagera.' },
               { href: '/kozmetika', title: 'Kozmetika i spa', desc: 'Tretmani, smjene tima i verifikovane recenzije.' },
-              { href: '/grumer', title: 'Grumeri za ljubimce', desc: 'Kartoni ljubimaca, ponašanje i higijensko šišanje.' },
-              { href: '/veterinar', title: 'Veterinarske stanice', desc: 'Kartoni pacijenata, nalazi posjeta i vakcinacije.' },
+              { href: '/grumeri', title: 'Grumeri za ljubimce', desc: 'Kartoni ljubimaca, ponašanje i higijensko šišanje.' },
+              { href: '/veterinari', title: 'Veterinarske stanice', desc: 'Kartoni pacijenata, nalazi posjeta i vakcinacije.' },
             ].map((hub) => (
               <Link
                 key={hub.href}

@@ -1,12 +1,14 @@
 'use client'
 
 import React, { useState } from 'react'
-import { buildSalonPublicUrl, getPublicSiteBase } from '@/lib/public-site-url'
+import { buildSalonCanonicalPath, buildSalonPublicUrl, getPublicSiteBase } from '@/lib/public-site-url'
+import { getCategoryMeta } from '@/lib/salon-categories'
 import type { DashboardStyles } from '../types'
 
 interface StranicaTabProps {
   styles: DashboardStyles
   resolvedSlug: string
+  kategorija?: string | null
   qrLoading: boolean
   qrError: string
   qrDataUrl: string
@@ -18,6 +20,7 @@ interface StranicaTabProps {
 export default function StranicaTab({
   styles,
   resolvedSlug,
+  kategorija,
   qrLoading,
   qrError,
   qrDataUrl,
@@ -30,8 +33,11 @@ export default function StranicaTab({
   const [manualUrl, setManualUrl] = useState('')
 
   const siteBase = getPublicSiteBase()
-  const fullSalonUrl = resolvedSlug ? buildSalonPublicUrl(resolvedSlug, siteBase) : ''
-  const shortSalonUrl = resolvedSlug && siteBase ? `${siteBase.replace(/\/$/, '')}/${resolvedSlug}` : ''
+  const catMeta = getCategoryMeta(kategorija)
+  const canonicalPath = resolvedSlug
+    ? buildSalonCanonicalPath({ slug: resolvedSlug, kategorija: catMeta.id })
+    : ''
+  const fullSalonUrl = resolvedSlug ? buildSalonPublicUrl(resolvedSlug, siteBase, catMeta.id) : ''
 
   const kopirajLink = async () => {
     if (!fullSalonUrl) return
@@ -50,13 +56,14 @@ export default function StranicaTab({
       <div style={cardStyle}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '16px' }}>Tvoja javna stranica</h3>
         <div style={{ background: goldFaint, border: `0.5px solid ${goldBorder}`, borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
-          <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>TVOJ LINK</div>
+          <div style={{ fontSize: '11px', color: muted, marginBottom: '6px' }}>TVOJ SEO LINK</div>
           <div style={{ fontSize: '15px', color: gold, fontWeight: 500, wordBreak: 'break-all' }}>
             {fullSalonUrl || '…'}
           </div>
-          {shortSalonUrl ? (
+          {canonicalPath ? (
             <div style={{ fontSize: '12px', color: muted, marginTop: '8px', wordBreak: 'break-all' }}>
-              Kratki link: <span style={{ color: text }}>{shortSalonUrl}</span>
+              SEO kategorija: <span style={{ color: text }}>{catMeta.label}</span>{' '}
+              <span style={{ color: muted }}>({canonicalPath})</span>
             </div>
           ) : null}
           {!process.env.NEXT_PUBLIC_SITE_URL?.trim() && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? (
@@ -76,7 +83,7 @@ export default function StranicaTab({
             {kopirano ? '✓ Link kopiran' : 'Kopiraj link'}
           </button>
           <a
-            href={`/salon/${resolvedSlug}`}
+            href={canonicalPath || '#'}
             target="_blank"
             rel="noreferrer"
             style={{

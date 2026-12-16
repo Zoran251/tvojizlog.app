@@ -4,8 +4,13 @@ import { verifyPlatformAdmin } from '@/lib/admin-api-auth'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
 import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { hexColorSchema, isSafeImageUrl, UUID_REGEX } from '@/lib/validation'
+import { inferSalonKategorija, normalizeSalonKategorija } from '@/lib/salon-categories'
+import { buildSalonPublicUrl, CANONICAL_SITE_URL } from '@/lib/public-site-url'
 
 const SALON_SELECT =
+  'id, naziv, slug, email, telefon, grad, tip, kategorija, aktivan, opis, adresa, radno_od, radno_do, logo_url, boja_primarna, boja_sekundarna, boja_akcent, boja_font, landing_page, created_at'
+
+const SALON_SELECT_LEGACY =
   'id, naziv, slug, email, telefon, grad, tip, aktivan, opis, adresa, radno_od, radno_do, logo_url, boja_primarna, boja_sekundarna, boja_akcent, boja_font, landing_page, created_at'
 
 const adminSalonPatchSchema = z.object({
@@ -15,7 +20,8 @@ const adminSalonPatchSchema = z.object({
   email: z.string().trim().email('Neispravan email.').max(200).optional(),
   telefon: z.string().trim().max(40).nullable().optional(),
   grad: z.string().trim().max(80).nullable().optional(),
-  tip: z.string().trim().max(60).nullable().optional(),
+  tip: z.string().trim().max(250).nullable().optional(),
+  kategorija: z.string().trim().max(40).nullable().optional(),
   aktivan: z.boolean().optional(),
   opis: z.string().trim().max(2000).nullable().optional(),
   adresa: z.string().trim().max(250).nullable().optional(),
@@ -62,11 +68,24 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Servis nije dostupan.' }, { status: 500 })
   }
 
-  const { data, error } = await admin
+  let { data, error } = await admin
     .from('saloni')
     .select(SALON_SELECT)
     .order('created_at', { ascending: false })
     .limit(500)
+
+  if (error && /kategorija|column|schema cache/i.test(error.message)) {
+    const legacy = await admin
+      .from('saloni')
+      .select(SALON_SELECT_LEGACY)
+      .order('created_at', { ascending: false })
+      .limit(500)
+    data = (legacy.data || []).map((row) => ({
+      ...row,
+      kategorija: inferSalonKategorija(row),
+    }))
+    error = legacy.error
+  }
 
   if (error) {
     console.error('[admin/saloni] GET error:', error.message)
@@ -109,16 +128,59 @@ export async function PATCH(request: Request) {
       if (v !== undefined) update[k] = v
     }
 
+    if ('kategorija' in update) {
+      if (update.kategorija === null || update.kategorija === '') {
+        delete update.kategorija
+      } else {
+        const normCat = normalizeSalonKategorija(update.kategorija)
+        if (!normCat) {
+          return NextResponse.json(
+            { error: 'Dozvoljene kategorije su: frizeri, kozmetika, grumeri, veterinari.' },
+            { status: 400 },
+          )
+        }
+        update.kategorija = normCat
+      }
+    }
+
+    if (('kategorija' in update || 'slug' in update) && !('landing_page' in update)) {
+      const { data: curr } = await admin
+        .from('saloni')
+        .select('slug, tip, naziv')
+        .eq('id', salonId)
+        .maybeSingle()
+      const effSlug = (typeof update.slug === 'string' ? update.slug : curr?.slug) || ''
+      const effKat =
+        normalizeSalonKategorija(update.kategorija) ||
+        inferSalonKategorija({ tip: (update.tip as string) ?? curr?.tip, naziv: (update.naziv as string) ?? curr?.naziv })
+      if (effSlug) {
+        update.landing_page = buildSalonPublicUrl(effSlug, CANONICAL_SITE_URL, effKat)
+      }
+    }
+
     if (Object.keys(update).length === 0) {
       return NextResponse.json({ error: 'Nema polja za ažuriranje.' }, { status: 400 })
     }
 
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from('saloni')
       .update(update)
       .eq('id', salonId)
       .select(SALON_SELECT)
       .single()
+
+    if (error && /kategorija|column|schema cache/i.test(error.message)) {
+      const legacyUpdate = { ...update }
+      delete legacyUpdate.kategorija
+      const retry = await admin
+        .from('saloni')
+        .update(legacyUpdate)
+        .eq('id', salonId)
+        .select(SALON_SELECT_LEGACY)
+        .single()
+      data = retry.data ? { ...retry.data, kategorija: inferSalonKategorija(retry.data) } : null
+      error = retry.error
+    }
 
     if (error) {
       console.error('[admin/saloni] PATCH error:', error.message)

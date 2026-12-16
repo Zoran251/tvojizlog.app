@@ -8,6 +8,7 @@ import type { RecenzijaItem, Usluga } from '../types'
 
 interface BookingAuthChoiceModalProps {
   slug: string
+  canonicalPath?: string
   salonNaziv: string
   gold: string
   goldBorder: string
@@ -18,6 +19,7 @@ interface BookingAuthChoiceModalProps {
 
 export function BookingAuthChoiceModal({
   slug,
+  canonicalPath,
   salonNaziv,
   gold,
   goldBorder,
@@ -33,7 +35,8 @@ export function BookingAuthChoiceModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const nextWithBooking = encodeURIComponent(`/salon/${slug}?zakazi=1`)
+  const targetBasePath = canonicalPath || `/salon/${slug}`
+  const nextWithBooking = encodeURIComponent(`${targetBasePath}?zakazi=1`)
 
   return (
     <div
@@ -99,7 +102,7 @@ export function BookingAuthChoiceModal({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <GoogleAuthButton
             intent="customer"
-            nextPath={`/salon/${slug}?zakazi=1`}
+            nextPath={`${targetBasePath}?zakazi=1`}
             variant="compact"
             label="Nastavi sa Google-om"
             onBeforeRedirect={onClose}

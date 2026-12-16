@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
+import { isReservedSlug } from '@/lib/slug-validation'
 import { buildSalonPublicUrl, CANONICAL_SITE_URL } from '@/lib/public-site-url'
+import { inferSalonKategorija, normalizeSalonKategorija } from '@/lib/salon-categories'
 import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { getBearerToken } from '@/lib/salon-auth'
 import { verifySignupProof } from '@/lib/signup-proof'
@@ -16,6 +18,7 @@ const registerInitialSchema = z.object({
   telefon: z.string().trim().max(40).optional().default(''),
   grad: z.string().trim().max(80).optional().default(''),
   tip: z.string().trim().max(250).optional().default(''),
+  kategorija: z.string().trim().max(40).optional(),
   referalKod: z.string().trim().max(32).optional(),
   referal_kod: z.string().trim().max(32).optional(),
   prihvatioUslove: z.boolean().optional(),
@@ -62,9 +65,11 @@ export async function POST(request: Request) {
       )
     }
 
-    const { userId: uid, naziv, email, telefon, grad, tip, prihvatioUslove, signup_proof: signupProof } =
+    const { userId: uid, naziv, email, telefon, grad, tip, kategorija, prihvatioUslove, signup_proof: signupProof } =
       parsed.data
     const referalKodUnos = (parsed.data.referalKod || parsed.data.referal_kod || '').trim().slice(0, 32)
+    const resolvedKategorija =
+      normalizeSalonKategorija(kategorija) ?? inferSalonKategorija({ tip, naziv })
 
     // Provjera identiteta pozivaoca: Bearer sesija ILI potpisani signup_proof
     let callerAuthorized = false
@@ -116,11 +121,13 @@ export async function POST(request: Request) {
     }
 
     const baseSlug = fallbackSalonSlug(buildSalonSlug(naziv))
-    let slug = baseSlug
+    let slug = isReservedSlug(baseSlug) ? `${baseSlug}-salon` : baseSlug
     let suffix = 2
     while (true) {
-      const { data: existing } = await admin.from('saloni').select('id').eq('slug', slug).maybeSingle()
-      if (!existing) break
+      if (!isReservedSlug(slug)) {
+        const { data: existing } = await admin.from('saloni').select('id').eq('slug', slug).maybeSingle()
+        if (!existing) break
+      }
       slug = `${baseSlug}-${suffix}`
       suffix += 1
     }
@@ -129,11 +136,12 @@ export async function POST(request: Request) {
       id: uid,
       naziv,
       slug,
-      landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL),
+      landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL, resolvedKategorija),
       email: email.toLowerCase(),
       telefon,
       grad,
       tip,
+      kategorija: resolvedKategorija,
       aktivan: true,
       boja_primarna: '#d4af37',
       boja_sekundarna: '#121212',
@@ -146,14 +154,22 @@ export async function POST(request: Request) {
       insertPayload.referal_kod_prijava = referalKodUnos
     }
 
-    const { error: insErr } = await admin.from('saloni').insert(insertPayload)
+    let { error: insErr } = await admin.from('saloni').insert(insertPayload)
+
+    // Povratna kompatibilnost ako kolona kategorija još nije migrirana u bazi
+    if (insErr && /kategorija|column|schema cache/i.test(insErr.message)) {
+      const legacyPayload = { ...insertPayload }
+      delete legacyPayload.kategorija
+      const retry = await admin.from('saloni').insert(legacyPayload)
+      insErr = retry.error
+    }
 
     if (insErr) {
       console.error('[register-initial] insert error:', insErr.message)
       return NextResponse.json({ error: 'Kreiranje salona nije uspjelo.' }, { status: 400 })
     }
 
-    return NextResponse.json({ ok: true, slug })
+    return NextResponse.json({ ok: true, slug, kategorija: resolvedKategorija })
   } catch (e) {
     console.error('[register-initial] unexpected error:', e instanceof Error ? e.message : e)
     return NextResponse.json({ error: 'Greška na serveru.' }, { status: 500 })

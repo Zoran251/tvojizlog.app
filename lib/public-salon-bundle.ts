@@ -2,10 +2,15 @@ import { cache } from 'react'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
+import { buildSalonCanonicalPath } from '@/lib/public-site-url'
+import { inferSalonKategorija, type SalonKategorija } from '@/lib/salon-categories'
 import { UUID_REGEX } from '@/lib/validation'
 import type { Lojalnost, RecenzijaItem, Salon, SalonSlika, Usluga, Zaposleni } from '@/app/salon/[slug]/types'
 
 const PUBLIC_SALON_COLUMNS =
+  'id, naziv, slug, telefon, adresa, grad, opis, logo_url, boja_primarna, boja_sekundarna, boja_akcent, boja_font, tip, kategorija, radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno'
+
+const PUBLIC_SALON_COLUMNS_NO_CAT =
   'id, naziv, slug, telefon, adresa, grad, opis, logo_url, boja_primarna, boja_sekundarna, boja_akcent, boja_font, tip, radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno'
 
 const PUBLIC_SALON_COLUMNS_WITH_ACTIVE = `${PUBLIC_SALON_COLUMNS}, aktivan`
@@ -32,6 +37,16 @@ function normalizeSlugCandidate(raw: string): string {
 }
 
 type RawSalonRecord = Salon & { aktivan?: boolean | null }
+
+function withResolvedCategory(row: RawSalonRecord, fallbackSlug: string): Salon {
+  const { aktivan: _aktivan, ...publicSalon } = row
+  void _aktivan
+  return {
+    ...publicSalon,
+    slug: publicSalon.slug || fallbackSlug,
+    kategorija: inferSalonKategorija(publicSalon),
+  }
+}
 
 async function querySalonByField(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,7 +86,7 @@ async function querySalonByField(
   const byLanding = await client
     .from(table)
     .select(columns)
-    .ilike('landing_page', `%/salon/${slug}%`)
+    .or(`landing_page.ilike.%/salon/${slug}%,landing_page.ilike.%/${slug}`)
     .limit(1)
     .maybeSingle()
 
@@ -95,6 +110,9 @@ async function findPublicSalon(rawSlug: string): Promise<{
     if (srv) {
       let lookup = await querySalonByField(srv, 'saloni', PUBLIC_SALON_COLUMNS_WITH_ACTIVE, slug)
       if (lookup.schemaError) {
+        lookup = await querySalonByField(srv, 'saloni', `${PUBLIC_SALON_COLUMNS_NO_CAT}, aktivan`, slug)
+      }
+      if (lookup.schemaError) {
         lookup = await querySalonByField(srv, 'saloni', `${LEGACY_PUBLIC_SALON_COLUMNS}, aktivan`, slug)
       }
       if (lookup.schemaError) {
@@ -104,10 +122,8 @@ async function findPublicSalon(rawSlug: string): Promise<{
         if (lookup.data.aktivan === false) {
           return { salon: null, client: srv }
         }
-        const { aktivan: _aktivan, ...publicSalon } = lookup.data
-        void _aktivan
         return {
-          salon: { ...publicSalon, slug: publicSalon.slug || slug },
+          salon: withResolvedCategory(lookup.data, slug),
           client: srv,
         }
       }
@@ -122,14 +138,20 @@ async function findPublicSalon(rawSlug: string): Promise<{
   if (!rpcRes.error && Array.isArray(rpcRes.data) && rpcRes.data[0]) {
     const row = rpcRes.data[0] as RawSalonRecord
     return {
-      salon: { ...row, slug: row.slug || slug },
+      salon: withResolvedCategory(row, slug),
       client: anon,
     }
   }
 
   let pubLookup = await querySalonByField(anon, 'saloni_public', PUBLIC_SALON_COLUMNS, slug)
   if (pubLookup.schemaError) {
+    pubLookup = await querySalonByField(anon, 'saloni_public', PUBLIC_SALON_COLUMNS_NO_CAT, slug)
+  }
+  if (pubLookup.schemaError) {
     pubLookup = await querySalonByField(anon, 'saloni', PUBLIC_SALON_COLUMNS_WITH_ACTIVE, slug)
+    if (pubLookup.schemaError) {
+      pubLookup = await querySalonByField(anon, 'saloni', `${PUBLIC_SALON_COLUMNS_NO_CAT}, aktivan`, slug)
+    }
     if (pubLookup.schemaError) {
       pubLookup = await querySalonByField(anon, 'saloni', LEGACY_PUBLIC_SALON_COLUMNS, slug)
     }
@@ -139,10 +161,8 @@ async function findPublicSalon(rawSlug: string): Promise<{
     return { salon: null, client: anon }
   }
 
-  const { aktivan: _aktivan, ...publicSalon } = pubLookup.data
-  void _aktivan
   return {
-    salon: { ...publicSalon, slug: publicSalon.slug || slug },
+    salon: withResolvedCategory(pubLookup.data, slug),
     client: anon,
   }
 }
@@ -191,16 +211,61 @@ async function fetchUslugeForSalon(
 }
 
 export const resolvePublicSalonSummary = cache(
-  async (rawSlug: string): Promise<{ id: string; slug: string; naziv: string } | null> => {
+  async (
+    rawSlug: string,
+  ): Promise<{ id: string; slug: string; naziv: string; kategorija: SalonKategorija; canonicalPath: string } | null> => {
     const { salon } = await findPublicSalon(rawSlug)
     if (!salon) return null
+    const cleanSlug = salon.slug || normalizeSlugCandidate(rawSlug)
+    const kategorija = inferSalonKategorija(salon)
     return {
       id: salon.id,
-      slug: salon.slug || normalizeSlugCandidate(rawSlug),
+      slug: cleanSlug,
       naziv: salon.naziv,
+      kategorija,
+      canonicalPath: buildSalonCanonicalPath({ ...salon, slug: cleanSlug, kategorija }),
     }
   },
 )
+
+export async function fetchSalonCanonicalMetaById(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  client: SupabaseClient<any, any, any>,
+  salonId: string,
+): Promise<{ naziv: string; slug: string | null; kategorija: SalonKategorija; canonicalPath: string }> {
+  type RowShape = { naziv?: string | null; slug?: string | null; tip?: string | null; kategorija?: string | null }
+  let row: RowShape | null = null
+  const primary = await client
+    .from('saloni')
+    .select('naziv, slug, tip, kategorija')
+    .eq('id', salonId)
+    .maybeSingle()
+
+  if (!primary.error) {
+    row = (primary.data as unknown as RowShape | null) ?? null
+  } else if (/kategorija|column|schema cache/i.test(primary.error.message)) {
+    const legacy = await client
+      .from('saloni')
+      .select('naziv, slug, tip')
+      .eq('id', salonId)
+      .maybeSingle()
+    row = (legacy.data as unknown as RowShape | null) ?? null
+  }
+
+  const naziv = row?.naziv ? String(row.naziv) : 'Salon'
+  const slug = row?.slug ? String(row.slug) : null
+  const kategorija = inferSalonKategorija({
+    kategorija: row?.kategorija ?? null,
+    tip: row?.tip ?? null,
+    naziv,
+  })
+  return {
+    naziv,
+    slug,
+    kategorija,
+    canonicalPath: buildSalonCanonicalPath({ slug, kategorija }, salonId),
+  }
+}
 
 export const getPublicSalonPageBundle = cache(async (rawSlug: string) => {
   const { salon, client } = await findPublicSalon(rawSlug)

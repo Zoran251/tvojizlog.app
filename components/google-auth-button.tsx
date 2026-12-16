@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { getSafeNextPath } from '@/lib/safe-next-path'
+import { getSafeNextPath, isSalonPublicPath } from '@/lib/safe-next-path'
 import { getPublicSiteBase } from '@/lib/public-site-url'
 
 export type GoogleAuthIntent = 'salon' | 'customer'
@@ -81,7 +81,7 @@ export function GoogleAuthButton({
         cbUrl.searchParams.set('ref', referalKod.trim().slice(0, 32))
       }
 
-      if (intent === 'customer' && safeNext.startsWith('/salon/')) {
+      if (intent === 'customer' && isSalonPublicPath(safeNext)) {
         cbUrl.searchParams.set('zakazi', '1')
       }
 

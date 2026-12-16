@@ -9,6 +9,7 @@ import { SUPABASE_PUBLIC_ENV_MISSING } from '@/lib/supabase-service-role-hint'
 import { formatDatumVrijemeBelgrad } from '@/lib/termin-belgrade-vreme'
 import { getServerSupabaseClient, hasServiceRoleKey } from '@/lib/server-supabase'
 import { resolveCustomerForTermin, sendPushToAuthUser } from '@/lib/notifications/push-dispatch'
+import { buildSalonCanonicalPath } from '@/lib/public-site-url'
 
 function getAnonClient() {
   const { url: supabaseUrl, anonKey: supabaseAnonKey, ok } = getPublicSupabaseEnv()
@@ -73,10 +74,10 @@ export async function POST(request: Request) {
   }
   const db = hasServiceRoleKey() ? getServerSupabaseClient() || userClient : userClient
 
-  const owned = await resolveOwnedSalon<{ id: string; naziv?: string | null; slug?: string | null }>(
+  const owned = await resolveOwnedSalon<{ id: string; naziv?: string | null; slug?: string | null; tip?: string | null }>(
     db,
     user,
-    'id, naziv, slug',
+    'id, naziv, slug, tip',
   )
   if (!owned.ok) {
     return NextResponse.json({ error: owned.error }, { status: owned.status })
@@ -85,7 +86,14 @@ export async function POST(request: Request) {
 
   const salonId = salonRow.id
   const salonNaziv = salonRow.naziv ? String(salonRow.naziv) : 'Salon'
-  const salonSlug = salonRow.slug ? String(salonRow.slug) : salonId
+  const salonCanonicalPath = buildSalonCanonicalPath(
+    {
+      slug: salonRow.slug ? String(salonRow.slug) : null,
+      tip: salonRow.tip ? String(salonRow.tip) : null,
+      naziv: salonNaziv,
+    },
+    salonId,
+  )
 
   const { data: termin, error: tErr } = await db
     .from('termini')
@@ -140,7 +148,7 @@ export async function POST(request: Request) {
       const pushRes = await sendPushToAuthUser(db, customer.authUserId, {
         title: `Termin potvrđen — ${salonNaziv}`,
         body: `${uslugaNaziv ? `${uslugaNaziv} (${when}) — ` : `${when} — `}${upozorenjeCrnaLista}`,
-        url: `/salon/${salonSlug}`,
+        url: salonCanonicalPath,
         tag: `termin-potvrda-${termin.id}`,
         fcmData: {
           type: 'appointment_confirmed',

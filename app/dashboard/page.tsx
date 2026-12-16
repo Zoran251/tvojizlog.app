@@ -11,6 +11,7 @@ import { getAppRole } from '@/lib/user-role'
 import { DEFAULT_BRAND_COLORS } from '@/lib/hex-color'
 import { validatePasswordComplexity } from '@/lib/validation'
 import { buildSalonPublicUrl, CANONICAL_SITE_URL, getPublicSiteBase } from '@/lib/public-site-url'
+import { inferSalonKategorija, SALON_CATEGORIES, type SalonKategorija } from '@/lib/salon-categories'
 import {
   datumKljucBelgrad,
   formatDatumBelgrad,
@@ -53,6 +54,7 @@ type ProfilForm = {
   telefon: string
   adresa: string
   grad: string
+  kategorija: SalonKategorija
   radno_od: string
   radno_do: string
   radni_dani_od: string
@@ -239,7 +241,7 @@ export default function Dashboard() {
   const [rashodGreska, setRashodGreska] = useState('')
   const [sauvano, setSacuvano] = useState('')
   const [profil, setProfil] = useState<ProfilForm>({
-    naziv: '', opis: '', telefon: '', adresa: '', grad: '',
+    naziv: '', opis: '', telefon: '', adresa: '', grad: '', kategorija: 'frizeri',
     radno_od: '', radno_do: '', radni_dani_od: '', radni_dani_do: '',
     subota_od: '', subota_do: '', nedelja_od: '', nedelja_do: '', nedelja_zatvoreno: false, auto_confirm: false,
     logo: '',
@@ -568,17 +570,25 @@ export default function Dashboard() {
         const pathSlug = existingLanding.split('/salon/')[1]?.split('?')[0] || ''
         workingSlug = buildSalonSlug(pathSlug) || fallbackSalonSlug(salonData.naziv || salonId)
       }
-      const expectedLanding = buildSalonPublicUrl(workingSlug, CANONICAL_SITE_URL)
-      if (!salonData.slug || existingLanding !== expectedLanding) {
+      const resolvedKategorija = inferSalonKategorija(salonData)
+      const expectedLanding = buildSalonPublicUrl(workingSlug, CANONICAL_SITE_URL, resolvedKategorija)
+      const storedKat = (salonData as { kategorija?: string | null }).kategorija
+      if (!salonData.slug || existingLanding !== expectedLanding || storedKat !== resolvedKategorija) {
+        const fixPayload: Database['public']['Tables']['saloni']['Update'] = {
+          ...(salonData.slug ? {} : { slug: workingSlug }),
+          landing_page: expectedLanding,
+          ...(storedKat !== resolvedKategorija ? { kategorija: resolvedKategorija } : {}),
+        }
         void supabase
           .from('saloni')
-          .update({
-            ...(salonData.slug ? {} : { slug: workingSlug }),
-            landing_page: expectedLanding,
-          })
+          .update(fixPayload)
           .eq('id', salonId)
-          .then(({ error: slugUpdateError }) => {
-            if (slugUpdateError) {
+          .then(async ({ error: slugUpdateError }) => {
+            if (slugUpdateError && /kategorija|column|schema cache/i.test(slugUpdateError.message)) {
+              const { kategorija: _k, ...fallbackFix } = fixPayload
+              void _k
+              await supabase.from('saloni').update(fallbackFix).eq('id', salonId)
+            } else if (slugUpdateError) {
               console.error('Greška pri automatskom popravku sluga/linka:', slugUpdateError)
             }
           })
@@ -592,6 +602,7 @@ export default function Dashboard() {
         telefon: salonData.telefon || '',
         adresa: salonData.adresa || '',
         grad: salonData.grad || '',
+        kategorija: resolvedKategorija,
         radno_od: salonData.radno_od || '',
         radno_do: salonData.radno_do || '',
         radni_dani_od: salonData.radni_dani_od || salonData.radno_od || '',
@@ -855,6 +866,8 @@ export default function Dashboard() {
     setSalonNotifications((prev) => prev.filter((n) => n.id !== notifId))
   }
 
+  const activeKategorija = profil.kategorija || inferSalonKategorija(salon || {})
+
   useEffect(() => {
     if (!resolvedSlug) {
       qrGeneratedForSlugRef.current = ''
@@ -865,12 +878,13 @@ export default function Dashboard() {
       return
     }
     if (aktivan !== 'stranica' || typeof window === 'undefined') return
-    if (qrGeneratedForSlugRef.current === resolvedSlug) return
+    const qrCacheKey = `${activeKategorija}:${resolvedSlug}`
+    if (qrGeneratedForSlugRef.current === qrCacheKey) return
 
     let cancelled = false
     setQrLoading(true)
     setQrError('')
-    const fullUrl = buildSalonPublicUrl(resolvedSlug, getPublicSiteBase())
+    const fullUrl = buildSalonPublicUrl(resolvedSlug, getPublicSiteBase(), activeKategorija)
 
     ;(async () => {
       try {
@@ -889,7 +903,7 @@ export default function Dashboard() {
           }),
         ])
         if (!cancelled) {
-          qrGeneratedForSlugRef.current = resolvedSlug
+          qrGeneratedForSlugRef.current = qrCacheKey
           setQrDataUrl(png)
           setQrSvg(svg)
         }
@@ -907,7 +921,7 @@ export default function Dashboard() {
     return () => {
       cancelled = true
     }
-  }, [aktivan, resolvedSlug])
+  }, [aktivan, resolvedSlug, activeKategorija])
 
   const preuzmiQrPng = () => {
     if (!qrDataUrl || !resolvedSlug) return
@@ -949,12 +963,16 @@ export default function Dashboard() {
       const subotaDo = profil.subota_do.trim() || null
       const nedeljaOd = profil.nedelja_zatvoreno ? null : profil.nedelja_od.trim() || null
       const nedeljaDo = profil.nedelja_zatvoreno ? null : profil.nedelja_do.trim() || null
-      const updateData = {
+      const updateData: Database['public']['Tables']['saloni']['Update'] = {
         naziv: profil.naziv,
         opis: profil.opis,
         telefon: profil.telefon,
         adresa: profil.adresa,
         grad: profil.grad,
+        kategorija: profil.kategorija,
+        ...(resolvedSlug
+          ? { landing_page: buildSalonPublicUrl(resolvedSlug, CANONICAL_SITE_URL, profil.kategorija) }
+          : {}),
         radno_od: radniDaniOd,
         radno_do: radniDaniDo,
         radni_dani_od: radniDaniOd,
@@ -972,12 +990,20 @@ export default function Dashboard() {
         boja_font: profil.boja_font,
       }
 
-      const { error } = await supabase
+      let { error } = await supabase
         .from('saloni')
         .update(updateData)
         .eq('id', user.id)
 
+      if (error && /kategorija|column|schema cache/i.test(error.message)) {
+        const { kategorija: _k, ...legacyUpdate } = updateData
+        void _k
+        const retry = await supabase.from('saloni').update(legacyUpdate).eq('id', user.id)
+        error = retry.error
+      }
+
       if (!error) {
+        setSalon((prev) => (prev ? { ...prev, kategorija: profil.kategorija } : prev))
         setSacuvano('profil')
         setTimeout(() => setSacuvano(''), 3000)
       } else {
@@ -2404,6 +2430,20 @@ export default function Dashboard() {
             </div>
           ))}
           <div style={{ gridColumn: '1/-1' }}>
+            <label style={labelStyle}>GLAVNA SEO KATEGORIJA (ZA PRETRAGU I JAVNI URL)</label>
+            <select
+              style={inputStyle}
+              value={profil.kategorija}
+              onChange={(e) => setProfil({ ...profil, kategorija: e.target.value as SalonKategorija })}
+            >
+              {SALON_CATEGORIES.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.label} (/{cat.id}/...)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div style={{ gridColumn: '1/-1' }}>
             <label style={labelStyle}>OPIS SALONA</label>
             <textarea style={{ ...inputStyle, height: '80px', resize: 'none' } as React.CSSProperties}
               value={profil.opis} placeholder="Kratki opis vašeg salona..."
@@ -2415,7 +2455,7 @@ export default function Dashboard() {
       <div style={cardStyle}>
         <h3 style={{ fontSize: '15px', fontWeight: 500, color: text, marginBottom: '20px' }}>Brend boje</h3>
         <p style={{ fontSize: '12px', color: muted, marginBottom: '16px', lineHeight: 1.6 }}>
-          Boje se primjenjuju na javnoj stranici vašeg salona (/salon/slug).
+          Boje se primjenjuju na javnoj stranici vašeg salona ({`/${profil.kategorija}/${resolvedSlug || 'slug'}`}).
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '14px' }}>
           {([
@@ -3487,6 +3527,7 @@ export default function Dashboard() {
       <StranicaTab
         styles={dashboardStyles}
         resolvedSlug={resolvedSlug}
+        kategorija={activeKategorija}
         qrLoading={qrLoading}
         qrError={qrError}
         qrDataUrl={qrDataUrl}

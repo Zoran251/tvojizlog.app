@@ -14,6 +14,7 @@ import {
 } from '@/lib/termin-belgrade-vreme'
 import { DEFAULT_BRAND_COLORS, hexToRgba } from '@/lib/hex-color'
 import { formatEmployeeScheduleBadges } from '@/lib/zaposleni-schedule'
+import { buildSalonCanonicalPath } from '@/lib/public-site-url'
 import { GoogleAuthButton } from '@/components/google-auth-button'
 import {
   employeeInitials,
@@ -716,7 +717,8 @@ export default function SalonLandingClient({
   const prosjecnaOcjena =
     recenzije.length > 0 ? (recenzije.reduce((sum, r) => sum + r.ocjena, 0) / recenzije.length).toFixed(1) : '0.0'
   const goldBorder = hexToRgba(gold, 0.25)
-  const kupacReturnEnc = encodeURIComponent(`/salon/${slug}`)
+  const salonCanonicalPath = buildSalonCanonicalPath(salon, slug)
+  const kupacReturnEnc = encodeURIComponent(salonCanonicalPath)
   const salonHours = formatSalonHours(salon)
   const neprocitaneObavestenja = clientSummary?.notifications?.filter((n) => !n.read_at).length ?? 0
   const obavestenja = (clientSummary?.notifications ?? []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -2007,7 +2009,7 @@ export default function SalonLandingClient({
                         </p>
                         <GoogleAuthButton
                           intent="customer"
-                          nextPath={`/salon/${slug}`}
+                          nextPath={salonCanonicalPath}
                           variant="compact"
                           label="Nastavi sa Google-om"
                           onBeforeRedirect={() => setKupacMenuOpen(false)}
@@ -2508,6 +2510,7 @@ export default function SalonLandingClient({
       {bookingChoiceOpen && (
         <BookingAuthChoiceModal
           slug={slug}
+          canonicalPath={salonCanonicalPath}
           salonNaziv={salon.naziv}
           gold={gold}
           goldBorder={goldBorder}

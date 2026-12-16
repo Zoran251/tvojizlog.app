@@ -502,7 +502,7 @@ export default function SalonProLanding() {
       id: 'frizer',
       icon: Scissors,
       title: 'Frizer & Barber',
-      href: '/frizer',
+      href: '/frizeri',
       demoHref: '/demo?djelatnost=frizer',
       desc: 'Online termini bez prekidanja šišanja, formule boja po klijentu i evidencija utroška materijala.',
     },
@@ -518,7 +518,7 @@ export default function SalonProLanding() {
       id: 'grumer',
       icon: PawPrint,
       title: 'Grumer za ljubimce',
-      href: '/grumer',
+      href: '/grumeri',
       demoHref: '/demo?djelatnost=grumer',
       desc: 'Zasebni kartoni za svakog psa ili mačku sa kilažom, napomenama o ponašanju i osjetljivostima.',
     },
@@ -526,7 +526,7 @@ export default function SalonProLanding() {
       id: 'veterinar',
       icon: Stethoscope,
       title: 'Veterinarska stanica',
-      href: '/veterinar',
+      href: '/veterinari',
       demoHref: '/demo?djelatnost=veterinar',
       desc: 'Kartoni pacijenata, evidencija posjeta i kliničkih nalaza, alergije, vakcinacije i saglasnosti vlasnika.',
     },
@@ -535,7 +535,7 @@ export default function SalonProLanding() {
   const features: Array<{ title: string; desc: string; highlight?: boolean }> = [
     {
       title: 'QR javni izlog',
-      desc: 'Skeniranjem QR koda ili otvaranjem linka tvojizlog.app/vas-salon klijenti odmah vide usluge, cijene i slobodne termine.',
+      desc: 'Skeniranjem QR koda ili otvaranjem linka tvojizlog.app/frizeri/vas-salon klijenti odmah vide usluge, cijene i slobodne termine.',
     },
     {
       title: 'Online zakazivanje 24/7',

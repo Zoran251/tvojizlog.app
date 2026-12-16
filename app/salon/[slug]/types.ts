@@ -25,6 +25,7 @@ export interface Salon {
   boja_akcent?: string | null
   boja_font?: string | null
   tip?: string | null
+  kategorija?: string | null
   radno_od?: string | null
   radno_do?: string | null
   radni_dani_od?: string | null

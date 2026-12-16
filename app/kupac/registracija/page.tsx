@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { authPasswordViaApi } from '@/lib/auth-via-api'
 import { APP_ROLE_KEY, getAppRole } from '@/lib/user-role'
-import { getSafeNextPath, parseSalonSlugFromPath } from '@/lib/safe-next-path'
+import { getSafeNextPath, isSalonPublicPath, parseSalonSlugFromPath } from '@/lib/safe-next-path'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { supabase } from '@/lib/supabase'
 import { waitForClientSession } from '@/lib/wait-client-session'
@@ -42,7 +42,7 @@ async function linkKupacNaSalon(params: {
 }
 
 function buildCustomerNextUrl(nextPath: string): string {
-  if (!nextPath.startsWith('/salon/')) return nextPath
+  if (!isSalonPublicPath(nextPath)) return nextPath
   return `${nextPath}?zakazi=1#salon-zakazivanje-forma`
 }
 
@@ -444,7 +444,7 @@ function KupacRegistracijaForm() {
         {loading
           ? 'Čuvamo podatke…'
           : googleSession
-            ? nextPath.startsWith('/salon/')
+            ? isSalonPublicPath(nextPath)
               ? 'Sačuvaj i zakaži termin →'
               : 'Sačuvaj i nastavi →'
             : 'Kreiraj kupčki nalog'}

@@ -7,7 +7,15 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/supabase'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { buildSalonSlug, fallbackSalonSlug } from '@/lib/slug'
+import { isReservedSlug } from '@/lib/slug-validation'
 import { buildSalonPublicUrl, CANONICAL_SITE_URL, getPublicSiteBase } from '@/lib/public-site-url'
+import {
+  detectCategoriesFromRegistrationInput,
+  getCategoryMeta,
+  inferSalonKategorija,
+  SALON_CATEGORIES,
+  type SalonKategorija,
+} from '@/lib/salon-categories'
 import { waitForClientSession } from '@/lib/wait-client-session'
 import { GoogleAuthButton } from '@/components/google-auth-button'
 import { BrandLogo } from '@/components/brand-logo'
@@ -30,6 +38,7 @@ type SalonRegistrationForm = {
   telefon: string
   grad: string
   tipovi: string[]
+  kategorija: SalonKategorija | ''
   referalKod: string
   prihvatioUslove: boolean
 }
@@ -52,6 +61,7 @@ function RegistracijaForm() {
   const [loading, setLoading] = useState(false)
   const [greska, setGreska] = useState('')
   const [kreiraniSlug, setKreiraniSlug] = useState('')
+  const [kreiranaKategorija, setKreiranaKategorija] = useState<SalonKategorija>('frizeri')
   const [googleSession, setGoogleSession] = useState<{ userId: string; email: string } | null>(null)
   const [forma, setForma] = useState<SalonRegistrationForm>({
     naziv: '',
@@ -60,6 +70,7 @@ function RegistracijaForm() {
     telefon: '',
     grad: '',
     tipovi: [],
+    kategorija: '',
     referalKod: refInit,
     prihvatioUslove: false,
   })
@@ -118,17 +129,41 @@ function RegistracijaForm() {
 
   const toggleTip = (t: string) => {
     setGreska('')
-    setForma((prev) => ({
-      ...prev,
-      tipovi: prev.tipovi.includes(t) ? prev.tipovi.filter((x) => x !== t) : [...prev.tipovi, t],
-    }))
+    setForma((prev) => {
+      const nextTipovi = prev.tipovi.includes(t)
+        ? prev.tipovi.filter((x) => x !== t)
+        : [...prev.tipovi, t]
+      const { matched } = detectCategoriesFromRegistrationInput(nextTipovi)
+      let nextKategorija: SalonKategorija | '' = prev.kategorija
+      if (matched.length === 1) {
+        nextKategorija = matched[0]
+      } else if (matched.length > 1) {
+        nextKategorija = prev.kategorija && matched.includes(prev.kategorija) ? prev.kategorija : matched[0]
+      } else if (nextTipovi.length === 0) {
+        nextKategorija = ''
+      }
+      return {
+        ...prev,
+        tipovi: nextTipovi,
+        kategorija: nextKategorija,
+      }
+    })
   }
+
+  const { matched: detectedCategories, hasOther: hasDrugoSelected } =
+    detectCategoriesFromRegistrationInput(forma.tipovi)
+  const needsCategoryChoice =
+    forma.tipovi.length > 0 && (detectedCategories.length > 1 || (detectedCategories.length === 0 && hasDrugoSelected))
+  const resolvedKategorijaForUi: SalonKategorija | null =
+    forma.kategorija || (detectedCategories.length === 1 ? detectedCategories[0] : null)
 
   const handleSubmit = async () => {
     setLoading(true)
     setGreska('')
     const tipBaza = formatTipZaBazu(forma.tipovi)
     const referalBody = forma.referalKod.trim().slice(0, 32)
+    const finalKategorija =
+      forma.kategorija || inferSalonKategorija({ tip: tipBaza, naziv: forma.naziv })
     try {
       if (googleSession) {
         const session = await waitForClientSession()
@@ -151,6 +186,7 @@ function RegistracijaForm() {
             telefon: forma.telefon.trim(),
             grad: forma.grad.trim(),
             tip: tipBaza,
+            kategorija: finalKategorija,
             referalKod: referalBody || undefined,
             prihvatioUslove: forma.prihvatioUslove,
           }),
@@ -167,25 +203,27 @@ function RegistracijaForm() {
         }
         // Fallback za okruženje bez SUPABASE_SERVICE_ROLE_SECRET preko aktivne sesije
         const baseSlug = fallbackSalonSlug(buildSalonSlug(forma.naziv))
-        let slug = baseSlug
+        let slug = isReservedSlug(baseSlug) ? `${baseSlug}-salon` : baseSlug
         let suffix = 2
         while (true) {
-          const { data: rpcAvailable, error: rpcErr } = await supabase.rpc('check_salon_slug_available', {
-            p_slug: slug,
-          })
-          if (!rpcErr && typeof rpcAvailable === 'boolean') {
-            if (rpcAvailable) break
-          } else {
-            const pubCheck = await supabase
-              .from('saloni_public' as 'saloni')
-              .select('id')
-              .eq('slug', slug)
-              .maybeSingle()
-            if (!pubCheck.error) {
-              if (!pubCheck.data) break
+          if (!isReservedSlug(slug)) {
+            const { data: rpcAvailable, error: rpcErr } = await supabase.rpc('check_salon_slug_available', {
+              p_slug: slug,
+            })
+            if (!rpcErr && typeof rpcAvailable === 'boolean') {
+              if (rpcAvailable) break
             } else {
-              const { data: existingSlug } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
-              if (!existingSlug) break
+              const pubCheck = await supabase
+                .from('saloni_public' as 'saloni')
+                .select('id')
+                .eq('slug', slug)
+                .maybeSingle()
+              if (!pubCheck.error) {
+                if (!pubCheck.data) break
+              } else {
+                const { data: existingSlug } = await supabase.from('saloni').select('id').eq('slug', slug).maybeSingle()
+                if (!existingSlug) break
+              }
             }
           }
           slug = `${baseSlug}-${suffix}`
@@ -195,18 +233,25 @@ function RegistracijaForm() {
           id: session.user.id,
           naziv: forma.naziv.trim(),
           slug,
-          landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL),
+          landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL, finalKategorija),
           email,
           telefon: forma.telefon.trim(),
           grad: forma.grad.trim(),
           tip: tipBaza,
+          kategorija: finalKategorija,
           aktivan: true,
           prihvatio_uslove: forma.prihvatioUslove,
           uslovi_prihvacen_at: forma.prihvatioUslove ? new Date().toISOString() : null,
           ...(referalBody ? { referal_kod_prijava: referalBody } : {}),
         } as Database['public']['Tables']['saloni']['Insert']
 
-        const { error: salonError } = await supabase.from('saloni').insert(insertRow)
+        let { error: salonError } = await supabase.from('saloni').insert(insertRow)
+        if (salonError && /kategorija|column|schema cache/i.test(salonError.message)) {
+          const { kategorija: _k, ...legacyRow } = insertRow
+          void _k
+          const retry = await supabase.from('saloni').insert(legacyRow)
+          salonError = retry.error
+        }
         if (salonError) {
           setGreska(formatAuthError(salonError.message, 'salon-register'))
           setLoading(false)
@@ -240,12 +285,13 @@ function RegistracijaForm() {
             telefon: forma.telefon,
             grad: forma.grad,
             tip: tipBaza,
+            kategorija: finalKategorija,
             referalKod: referalBody || undefined,
             prihvatioUslove: forma.prihvatioUslove,
             signup_proof: r.signup_proof || undefined,
           }),
         })
-        const j2 = (await res2.json()) as { error?: string; slug?: string }
+        const j2 = (await res2.json()) as { error?: string; slug?: string; kategorija?: SalonKategorija }
         if (!res2.ok) {
           setGreska(
             formatAuthError(
@@ -258,6 +304,7 @@ function RegistracijaForm() {
           return
         }
         if (j2.slug) setKreiraniSlug(j2.slug)
+        setKreiranaKategorija(j2.kategorija || finalKategorija)
         setKorak(3)
         setLoading(false)
         return
@@ -281,38 +328,40 @@ function RegistracijaForm() {
       }
 
       const baseSlug = fallbackSalonSlug(buildSalonSlug(forma.naziv))
-      let slug = baseSlug
+      let slug = isReservedSlug(baseSlug) ? `${baseSlug}-salon` : baseSlug
       let suffix = 2
 
       while (true) {
-        const { data: rpcAvailable, error: rpcErr } = await supabase.rpc('check_salon_slug_available', {
-          p_slug: slug,
-        })
+        if (!isReservedSlug(slug)) {
+          const { data: rpcAvailable, error: rpcErr } = await supabase.rpc('check_salon_slug_available', {
+            p_slug: slug,
+          })
 
-        if (!rpcErr && typeof rpcAvailable === 'boolean') {
-          if (rpcAvailable) break
-        } else {
-          const pubCheck = await supabase
-            .from('saloni_public' as 'saloni')
-            .select('id')
-            .eq('slug', slug)
-            .maybeSingle()
-
-          if (!pubCheck.error) {
-            if (!pubCheck.data) break
+          if (!rpcErr && typeof rpcAvailable === 'boolean') {
+            if (rpcAvailable) break
           } else {
-            const { data: existingSlug, error: slugCheckError } = await supabase
-              .from('saloni')
+            const pubCheck = await supabase
+              .from('saloni_public' as 'saloni')
               .select('id')
               .eq('slug', slug)
               .maybeSingle()
 
-            if (slugCheckError) {
-              setGreska(formatAuthError(slugCheckError.message, 'salon-register'))
-              setLoading(false)
-              return
+            if (!pubCheck.error) {
+              if (!pubCheck.data) break
+            } else {
+              const { data: existingSlug, error: slugCheckError } = await supabase
+                .from('saloni')
+                .select('id')
+                .eq('slug', slug)
+                .maybeSingle()
+
+              if (slugCheckError) {
+                setGreska(formatAuthError(slugCheckError.message, 'salon-register'))
+                setLoading(false)
+                return
+              }
+              if (!existingSlug) break
             }
-            if (!existingSlug) break
           }
         }
 
@@ -324,18 +373,25 @@ function RegistracijaForm() {
         id: r.userId,
         naziv: forma.naziv,
         slug: slug,
-        landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL),
+        landing_page: buildSalonPublicUrl(slug, CANONICAL_SITE_URL, finalKategorija),
         email,
         telefon: forma.telefon,
         grad: forma.grad,
         tip: tipBaza,
+        kategorija: finalKategorija,
         aktivan: true,
         prihvatio_uslove: forma.prihvatioUslove,
         uslovi_prihvacen_at: forma.prihvatioUslove ? new Date().toISOString() : null,
         ...(referalBody ? { referal_kod_prijava: referalBody } : {}),
       } as Database['public']['Tables']['saloni']['Insert']
 
-      const { error: salonError } = await supabase.from('saloni').insert(insertRow)
+      let { error: salonError } = await supabase.from('saloni').insert(insertRow)
+      if (salonError && /kategorija|column|schema cache/i.test(salonError.message)) {
+        const { kategorija: _k, ...legacyRow } = insertRow
+        void _k
+        const retry = await supabase.from('saloni').insert(legacyRow)
+        salonError = retry.error
+      }
       if (salonError) {
         let msg = formatAuthError(salonError.message, 'salon-register')
         if (/row-level security|rls|permission denied|policy|42501/i.test(salonError.message)) {
@@ -348,6 +404,7 @@ function RegistracijaForm() {
       }
 
       setKreiraniSlug(slug)
+      setKreiranaKategorija(finalKategorija)
       setKorak(3)
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Nepoznata greška'
@@ -435,7 +492,7 @@ function RegistracijaForm() {
                   </button>
                 </div>
               )}
-              <div role="group" aria-label="Tipovi salona" className="auth-tip-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '28px' }}>
+              <div role="group" aria-label="Tipovi salona" className="auth-tip-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
                 {tipovi.map(t => (
                   <button
                     type="button"
@@ -448,7 +505,45 @@ function RegistracijaForm() {
                   </button>
                 ))}
               </div>
-              <button className="submit-btn" disabled={forma.tipovi.length === 0} onClick={() => setKorak(2)}>Nastavi →</button>
+
+              {needsCategoryChoice && (
+                <div style={{ marginBottom: '22px', padding: '14px', borderRadius: '14px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.25)' }}>
+                  <div style={{ fontSize: '12px', color: '#d4af37', fontWeight: 600, marginBottom: '6px' }}>
+                    GLAVNA SEO KATEGORIJA IZLOGA
+                  </div>
+                  <p style={{ fontSize: '12px', color: 'rgba(245,240,232,.55)', lineHeight: 1.5, marginBottom: '10px' }}>
+                    Odaberi kategoriju pod kojom će tvoj salon biti svrstan na pretrazi i u javnoj URL adresi:
+                  </p>
+                  <div role="group" aria-label="SEO kategorija" className="auth-tip-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    {SALON_CATEGORIES.map((cat) => (
+                      <button
+                        type="button"
+                        key={cat.id}
+                        aria-pressed={forma.kategorija === cat.id}
+                        className={`tip-btn${forma.kategorija === cat.id ? ' tip-active' : ''}`}
+                        onClick={() => setForma((prev) => ({ ...prev, kategorija: cat.id }))}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {resolvedKategorijaForUi && !needsCategoryChoice && (
+                <div style={{ marginBottom: '20px', padding: '10px 14px', borderRadius: '12px', background: 'rgba(212,175,55,.06)', border: '0.5px solid rgba(212,175,55,.2)', fontSize: '12px', color: 'rgba(245,240,232,.65)', lineHeight: 1.5 }}>
+                  SEO kategorija: <strong style={{ color: '#d4af37' }}>{getCategoryMeta(resolvedKategorijaForUi).label}</strong>{' '}
+                  <span style={{ color: 'rgba(245,240,232,.4)' }}>({`/${resolvedKategorijaForUi}/vas-salon`})</span>
+                </div>
+              )}
+
+              <button
+                className="submit-btn"
+                disabled={forma.tipovi.length === 0 || !resolvedKategorijaForUi}
+                onClick={() => setKorak(2)}
+              >
+                Nastavi →
+              </button>
 
               {!googleSession && (
                 <>
@@ -592,7 +687,10 @@ function RegistracijaForm() {
               <div style={{ background: 'rgba(212,175,55,.08)', border: '0.5px solid rgba(212,175,55,.2)', borderRadius: '12px', padding: '16px', marginBottom: '28px' }}>
                 <div style={{ fontSize: '12px', color: 'rgba(245,240,232,.4)', marginBottom: '6px' }}>TVOJ JAVNI LINK</div>
                 <div style={{ fontSize: '15px', color: '#d4af37', fontWeight: 500, wordBreak: 'break-all' }}>
-                  {buildSalonPublicUrl(kreiraniSlug || fallbackSalonSlug(buildSalonSlug(forma.naziv)), getPublicSiteBase())}
+                  {buildSalonPublicUrl(kreiraniSlug || fallbackSalonSlug(buildSalonSlug(forma.naziv)), getPublicSiteBase(), kreiranaKategorija)}
+                </div>
+                <div style={{ fontSize: '11px', color: 'rgba(245,240,232,.45)', marginTop: '6px' }}>
+                  Kategorija: {getCategoryMeta(kreiranaKategorija).label}
                 </div>
               </div>
               <Link href="/login" style={{ display: 'block', width: '100%', padding: '16px', borderRadius: '16px', background: 'linear-gradient(135deg,#d4af37,#b8960c)', color: '#0a0a0a', fontSize: '16px', fontWeight: 600, textDecoration: 'none', textAlign: 'center' }}>

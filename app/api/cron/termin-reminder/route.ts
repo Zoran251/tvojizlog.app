@@ -11,6 +11,7 @@ import {
   sendPushToAuthUser,
   sendPushToSalonOwner,
 } from '@/lib/notifications/push-dispatch'
+import { fetchSalonCanonicalMetaById } from '@/lib/public-salon-bundle'
 
 export const dynamic = 'force-dynamic'
 
@@ -242,16 +243,17 @@ export async function GET(request: Request) {
   }
 
   // Keš za salone i usluge u okviru istog izvršavanja
-  const salonCache = new Map<string, { naziv: string; slug: string }>()
+  const salonCache = new Map<string, { naziv: string; slug: string; canonicalPath: string }>()
   const uslugaCache = new Map<string, string>()
 
   async function getSalonMeta(salonId: string) {
     const cached = salonCache.get(salonId)
     if (cached) return cached
-    const { data } = await srv!.from('saloni').select('naziv, slug').eq('id', salonId).maybeSingle()
+    const metaLoaded = await fetchSalonCanonicalMetaById(srv!, salonId)
     const meta = {
-      naziv: data?.naziv ? String(data.naziv) : 'Salon',
-      slug: data?.slug ? String(data.slug) : salonId,
+      naziv: metaLoaded.naziv,
+      slug: metaLoaded.slug || salonId,
+      canonicalPath: metaLoaded.canonicalPath,
     }
     salonCache.set(salonId, meta)
     return meta
@@ -366,7 +368,7 @@ export async function GET(request: Request) {
           const pushRes = await sendPushToAuthUser(srv!, customer.authUserId, {
             title,
             body,
-            url: `/salon/${salonMeta.slug}`,
+            url: salonMeta.canonicalPath,
             tag: `termin-podsjetnik-${kind}-${termin.id}`,
             fcmData: {
               type: kind === '24h' ? 'appointment_reminder_24h' : 'appointment_reminder_1h',

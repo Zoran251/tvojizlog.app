@@ -150,7 +150,7 @@ export const BLOG_POSTS: BlogPost[] = [
     ],
     relatedLinks: [
       { label: 'Pogledaj demo za frizere', href: '/demo' },
-      { label: 'Kategorija Frizeri i barberi', href: '/frizer' },
+      { label: 'Kategorija Frizeri i barberi', href: '/frizeri' },
       { label: 'Kategorija Kozmetika i spa', href: '/kozmetika' },
     ],
     featured: true,
@@ -305,8 +305,8 @@ export const BLOG_POSTS: BlogPost[] = [
     ],
     relatedLinks: [
       { label: 'Isprobaj demo za veterinare i grumere', href: '/demo' },
-      { label: 'Kategorija Veterinarske stanice', href: '/veterinar' },
-      { label: 'Kategorija Grumeri za ljubimce', href: '/grumer' },
+      { label: 'Kategorija Veterinarske stanice', href: '/veterinari' },
+      { label: 'Kategorija Grumeri za ljubimce', href: '/grumeri' },
     ],
     featured: true,
   },
@@ -335,8 +335,8 @@ export const BLOG_POSTS: BlogPost[] = [
     brziOdgovor:
       'Lokalni SEO i AEO (Answer Engine Optimization) obezbjeđuju da vaš salon pronađu i korisnici na Google-u i korisnici koji pitaju AI asistente za preporuku u svom gradu. Ključ su kratki URL-ovi, jasne stranice po djelatnosti i gradu, strukturirani Schema.org podaci i direktni odgovori na pitanja klijenata.',
     kljucneCinjenice: [
-      'Kanonska struktura na jednoj adresi (https://www.tvojizlog.app/<vas-slug>) sprečava dupliranje sadržaja.',
-      'Čvorišta po djelatnosti i gradu (/frizer/banja-luka, /kozmetika/sarajevo) povezuju lokalne pretrage sa stvarnim izlozima.',
+      'Kanonska struktura po kategoriji i slugu (https://www.tvojizlog.app/<kategorija>/<vas-slug>) sprečava dupliranje sadržaja.',
+      'Čvorišta po djelatnosti i gradu (/frizeri/banja-luka, /kozmetika/sarajevo) povezuju lokalne pretrage sa stvarnim izlozima.',
       'JSON-LD šeme (BlogPosting, FAQPage, LocalBusiness) pomažu AI pretraživačima da tačno pročitaju cijene, radno vrijeme i lokaciju.',
       'Stranice gradova sa manje od 3 aktivna partnera nose noindex oznaku kako bi indeks ostao kvalitetan.',
     ],
@@ -350,7 +350,7 @@ export const BLOG_POSTS: BlogPost[] = [
         table: {
           headers: ['Element', 'SEO uloga', 'AEO uloga'],
           rows: [
-            ['Kratak čist URL (/vas-salon)', 'Bolji CTR i jasnoća domena', 'Pouzdan kanonski izvor entiteta'],
+            ['Kratak čist URL (/<kategorija>/<vas-salon>)', 'Bolji CTR i jasnoća domena', 'Pouzdan kanonski izvor entiteta'],
             ['Brzi odgovor na vrhu teksta', 'Šansa za Google Featured Snippet', 'Direktan citat u AI odgovorima'],
             ['JSON-LD (FAQPage / LocalBusiness)', 'Bogati rezultati u pretrazi', 'Mašinski čitljive činjenice bez nagađanja'],
             ['Dinamički sitemap.xml', 'Brzo indeksiranje novih salona i članaka', 'Ažurna mapa javnih stranica'],
@@ -365,7 +365,7 @@ export const BLOG_POSTS: BlogPost[] = [
         bullets: [
           'Napišite jasan opis usluga i tačan naziv grada u profilu salona.',
           'Pozovite zadovoljne klijente da ostave verifikovanu recenziju poslije posjete.',
-          'Koristite isti kanonski link (https://www.tvojizlog.app/<slug>) na Google Business profilu i društvenim mrežama.',
+          'Koristite isti kanonski link (https://www.tvojizlog.app/<kategorija>/<slug>) na Google Business profilu i društvenim mrežama.',
         ],
       },
     ],
@@ -373,19 +373,19 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         question: 'Da li moj salon dobija svoju stranicu koju Google može indeksirati?',
         answer:
-          'Da. Svaki aktivan izlog ima javnu serverski renderovanu stranicu na https://www.tvojizlog.app/<vas-slug> i automatski se uključuje u sitemap.xml.',
+          'Da. Svaki aktivan izlog ima javnu serverski renderovanu stranicu na https://www.tvojizlog.app/<kategorija>/<vas-slug> i automatski se uključuje u sitemap.xml.',
       },
       {
-        question: 'Zašto su javni linkovi skraćeni bez dodatka /salon/?',
+        question: 'Zašto su javni linkovi strukturirani sa kategorijom bez dodatka /salon/?',
         answer:
-          'Kraći link izgleda profesionalnije na vizit-karti i društvenim mrežama, lakše se pamti i daje čistiju hijerarhiju URL-a za pretraživače. Svi stari /salon/<slug> linkovi trajno se preusmjeravaju (301).',
+          'Link sa kategorijom (npr. /frizeri/vas-salon) jasno govori pretraživačima kojoj djelatnosti salon pripada, lakše se pamti i daje čistiju hijerarhiju URL-a. Svi stari /salon/<slug> i /<slug> linkovi trajno se preusmjeravaju (301).',
       },
     ],
     relatedLinks: [
-      { label: 'Pregledaj Frizeri i barberi', href: '/frizer' },
+      { label: 'Pregledaj Frizeri i barberi', href: '/frizeri' },
       { label: 'Pregledaj Kozmetički saloni', href: '/kozmetika' },
-      { label: 'Pregledaj Grumeri', href: '/grumer' },
-      { label: 'Pregledaj Veterinari', href: '/veterinar' },
+      { label: 'Pregledaj Grumeri', href: '/grumeri' },
+      { label: 'Pregledaj Veterinari', href: '/veterinari' },
     ],
     featured: true,
   },

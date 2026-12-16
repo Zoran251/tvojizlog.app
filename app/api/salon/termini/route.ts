@@ -12,6 +12,7 @@ import {
 } from '@/lib/termin-belgrade-vreme'
 import { checkEmployeeShiftAndBreak, parseTimeToMinutes } from '@/lib/zaposleni-schedule'
 import { resolveCustomerForTermin, sendPushToAuthUser } from '@/lib/notifications/push-dispatch'
+import { buildSalonCanonicalPath } from '@/lib/public-site-url'
 
 export const dynamic = 'force-dynamic'
 
@@ -160,13 +161,14 @@ export async function POST(request: Request) {
 
   // Pronađi salon u vlasništvu prijavljenog korisnika (id ili fallback po emailu)
   const salonFields =
-    'id, naziv, slug, radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno'
+    'id, naziv, slug, tip, radno_od, radno_do, radni_dani_od, radni_dani_do, subota_od, subota_do, nedelja_od, nedelja_do, nedelja_zatvoreno'
   const requestedSalonId = typeof body.salon_id === 'string' ? body.salon_id.trim() : undefined
 
   const owned = await resolveOwnedSalon<{
     id: string
     naziv?: string | null
     slug?: string | null
+    tip?: string | null
     radno_od?: string | null
     radno_do?: string | null
     radni_dani_od?: string | null
@@ -450,11 +452,18 @@ export async function POST(request: Request) {
     })
     if (customer.authUserId) {
       const when = formatDatumVrijemeBelgrad(datumVrijemeUtc)
-      const salonSlug = (salonRow as { slug?: string | null }).slug || salonId
+      const salonCanonicalPath = buildSalonCanonicalPath(
+        {
+          slug: salonRow.slug ? String(salonRow.slug) : null,
+          tip: salonRow.tip ? String(salonRow.tip) : null,
+          naziv: salonRow.naziv ? String(salonRow.naziv) : null,
+        },
+        salonId,
+      )
       await sendPushToAuthUser(db, customer.authUserId, {
         title: `Termin potvrđen — ${salonRow.naziv || 'Salon'}`,
         body: `${uslugaRow.naziv} (${when}) — Vaš termin je potvrđen, ukoliko trebate izmjeniti nešto uradite to najkasnije 6h prije termina.`,
-        url: `/salon/${salonSlug}`,
+        url: salonCanonicalPath,
         tag: `termin-potvrda-${inserted.id}`,
         fcmData: {
           type: 'appointment_confirmed',

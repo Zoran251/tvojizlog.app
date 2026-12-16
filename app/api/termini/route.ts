@@ -9,6 +9,7 @@ import { getBearerToken, resolveOwnedSalon } from '@/lib/salon-auth'
 import { isUuid, UUID_REGEX } from '@/lib/validation'
 import { storageTerminStatus } from '@/lib/termin-status'
 import { sendPushToAuthUser, sendPushToSalonOwner } from '@/lib/notifications/push-dispatch'
+import { buildSalonCanonicalPath } from '@/lib/public-site-url'
 import {
   formatDatumVrijemeBelgrad,
   naivniBelgradDatumVremeUUtcIso,
@@ -355,10 +356,11 @@ async function autoConfirmTermin(
     }
 
     const when = formatDatumVrijemeBelgrad(datumVrijeme)
+    const salonPath = salonSlug.startsWith('/') ? salonSlug : `/${salonSlug || salonId}`
     await sendPushToAuthUser(srv, authUserId, {
       title: `Termin potvrđen — ${salonNaziv}`,
       body: `${uslugaNaziv ? `${uslugaNaziv} (${when}) — ` : `${when} — `}Vaš termin je automatski potvrđen. Ukoliko trebate izmjene, javite najkasnije 6h prije termina.`,
-      url: `/salon/${salonSlug || salonId}`,
+      url: salonPath,
       tag: `termin-potvrda-${terminId}`,
       fcmData: {
         type: 'appointment_confirmed',
@@ -527,7 +529,7 @@ export async function POST(request: Request) {
       terminIdOut: string | null
       authUserId: string | null
       klijentEmailZaObavestenje: string
-      salonCfg: { auto_confirm: boolean; naziv: string; slug: string | null } | null
+      salonCfg: { auto_confirm: boolean; naziv: string; slug: string | null; canonicalPath?: string | null } | null
     }) => {
       const notifyTasks: Array<Promise<unknown>> = [
         posaljiEmailNoviTermin({
@@ -561,7 +563,7 @@ export async function POST(request: Request) {
             String(salon_id),
             opts.authUserId,
             opts.salonCfg.naziv || 'Salon',
-            opts.salonCfg.slug || String(salon_id),
+            opts.salonCfg.canonicalPath || opts.salonCfg.slug || String(salon_id),
             uslugaIdZaObavestenje,
             datumVrijemeStr,
           ),
@@ -611,7 +613,7 @@ export async function POST(request: Request) {
 
         const { data: salonRow, error: salonErr } = await srvClient
           .from('saloni')
-          .select('id, aktivan, auto_confirm, naziv, slug')
+          .select('id, aktivan, auto_confirm, naziv, slug, tip')
           .eq('id', salon_id)
           .maybeSingle()
 
@@ -623,6 +625,14 @@ export async function POST(request: Request) {
           auto_confirm: Boolean(salonRow.auto_confirm),
           naziv: String(salonRow.naziv || 'Salon'),
           slug: salonRow.slug ? String(salonRow.slug) : null,
+          canonicalPath: buildSalonCanonicalPath(
+            {
+              slug: salonRow.slug ? String(salonRow.slug) : null,
+              tip: salonRow.tip ? String(salonRow.tip) : null,
+              naziv: String(salonRow.naziv || 'Salon'),
+            },
+            String(salon_id),
+          ),
         }
 
         if (uslugaIdZaObavestenje) {
@@ -979,14 +989,28 @@ export async function POST(request: Request) {
       (typeof email === 'string' && email.trim() ? email.trim() : userRes.user.email || '') || ''
 
     // Dohvati auto_confirm i slug (server client da zaobiđe RLS — kupac nema SELECT na saloni)
-    let salonCfg: { auto_confirm: boolean; naziv: string; slug: string | null } | null = null
+    let salonCfg: { auto_confirm: boolean; naziv: string; slug: string | null; canonicalPath?: string | null } | null = null
     if (srvClient) {
       const { data } = await srvClient
         .from('saloni')
-        .select('auto_confirm, naziv, slug')
+        .select('auto_confirm, naziv, slug, tip')
         .eq('id', salon_id)
         .single()
-      salonCfg = data as { auto_confirm: boolean; naziv: string; slug: string | null } | null
+      if (data) {
+        salonCfg = {
+          auto_confirm: Boolean(data.auto_confirm),
+          naziv: String(data.naziv || 'Salon'),
+          slug: data.slug ? String(data.slug) : null,
+          canonicalPath: buildSalonCanonicalPath(
+            {
+              slug: data.slug ? String(data.slug) : null,
+              tip: data.tip ? String(data.tip) : null,
+              naziv: String(data.naziv || 'Salon'),
+            },
+            String(salon_id),
+          ),
+        }
+      }
     }
 
     // Provera smjene i pauze zaposlenog na serveru (odbrana i kad SQL migracija još nije pokrenuta)
