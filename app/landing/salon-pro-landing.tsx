@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, CalendarCheck2, ClipboardList, HeartHandshake, Scissors, ShieldCheck, Sparkles, PawPrint, Stethoscope } from 'lucide-react'
 import { BG, CARD, GOLD, GOLD_DARK, GOLD_LIGHT } from './constants'
 import { BrandLogo } from '@/components/brand-logo'
+import { CookieSettingsTrigger } from '@/components/cookie-settings-trigger'
 import { getFeaturedBlogPosts } from '@/lib/blog-posts'
 import { HOW_TO_STEPS, LANDING_FAQS } from '@/lib/landing-seo-data'
 import './landing-responsive.css'
@@ -1439,6 +1440,8 @@ export default function SalonProLanding() {
             <FooterLink href="/terms">Uslovi korištenja</FooterLink>
             <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
             <FooterLink href="/privacy">Privatnost</FooterLink>
+            <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
+            <CookieSettingsTrigger />
             <span className="text-[#f5f0e8]/35 text-xs">
               © {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.
             </span>

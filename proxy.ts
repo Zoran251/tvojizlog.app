@@ -35,7 +35,7 @@ function buildCspHeader(nonce: string, allowPreviewIframe: boolean): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https:",
     "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com",
-    `connect-src 'self' ${httpOrigin} ${wsOrigin}`,
+    `connect-src 'self' ${httpOrigin} ${wsOrigin} https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.googletagmanager.com`,
     "frame-src 'self' https://www.google.com https://maps.google.com",
     "object-src 'none'",
     "base-uri 'self'",

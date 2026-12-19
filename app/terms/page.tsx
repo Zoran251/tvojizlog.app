@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 import { BrandLogo } from '@/components/brand-logo'
+import { CookieSettingsTrigger } from '@/components/cookie-settings-trigger'
 
 export const metadata: Metadata = {
   title: 'Uslovi korištenja | Tvoj Izlog',
@@ -154,8 +155,19 @@ export default function TermsPage() {
         </div>
       </div>
 
-      <footer style={{ borderTop: '0.5px solid rgba(212,175,55,.1)', padding: '24px', textAlign: 'center', color: 'rgba(245,240,232,.25)', fontSize: '12px' }}>
-        © {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.
+      <footer style={{ borderTop: '0.5px solid rgba(212,175,55,.1)', padding: '24px', textAlign: 'center', color: 'rgba(245,240,232,.25)', fontSize: '12px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+        <span>© {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.</span>
+        <CookieSettingsTrigger
+          style={{
+            background: 'transparent',
+            border: 'none',
+            padding: 0,
+            color: 'rgba(245,240,232,0.55)',
+            fontSize: '12px',
+            cursor: 'pointer',
+            textDecoration: 'underline',
+          }}
+        />
       </footer>
     </main>
   )

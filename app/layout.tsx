@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { Suspense } from "react";
+import { cookies, headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthSessionRecovery } from "@/app/auth-session-recovery";
+import { GaRouteTracker } from "@/components/analytics/ga-route-tracker";
+import { CookieConsentBanner } from "@/components/cookie-consent-banner";
 import { getGoogleMapsEmbedApiKey } from "@/lib/env-google-maps";
+import {
+  ANALYTICS_CONSENT_COOKIE,
+  AnalyticsConsentStatus,
+  getGa4MeasurementId,
+} from "@/lib/ga4";
 import { getPublicSupabaseEnv } from "@/lib/env-supabase";
 import "./globals.css";
 
@@ -58,11 +66,25 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const headersList = await headers();
+  const [headersList, cookieStore] = await Promise.all([headers(), cookies()]);
   const nonce = headersList.get("x-nonce") ?? "";
+  const rawConsent = cookieStore.get(ANALYTICS_CONSENT_COOKIE)?.value;
+  const initialConsent: AnalyticsConsentStatus =
+    rawConsent === "granted" || rawConsent === "denied" ? rawConsent : "unset";
+  const gaMeasurementId = getGa4MeasurementId();
+
   const { url, anonKey } = getPublicSupabaseEnv();
   const supabaseBootstrap = JSON.stringify({ url, anonKey }).replace(/</g, "\\u003c");
   const mapsKey = JSON.stringify(getGoogleMapsEmbedApiKey()).replace(/</g, "\\u003c");
+  const serializedGaId = gaMeasurementId
+    ? JSON.stringify(gaMeasurementId).replace(/</g, "\\u003c")
+    : "null";
+
+  const gaInitSnippet =
+    gaMeasurementId && initialConsent === "granted"
+      ? `window.__tiGa4Loaded=true;window.__tiGa4Configured=true;window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});window.gtag('js',new Date());window.gtag('config',${serializedGaId},{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});`
+      : "";
+
   return (
     <html
       lang="sr"
@@ -82,10 +104,32 @@ export default async function RootLayout({
             __html: `if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(e){console.error('[sw]',e)})})}`,
           }}
         />
+        {gaMeasurementId && initialConsent === "granted" ? (
+          <>
+            <script
+              nonce={nonce}
+              dangerouslySetInnerHTML={{ __html: gaInitSnippet }}
+            />
+            <script
+              id="ti-ga4-gtag-js"
+              async
+              nonce={nonce}
+              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaMeasurementId)}`}
+            />
+          </>
+        ) : null}
       </head>
       <body className="min-h-full flex flex-col">
         <AuthSessionRecovery />
+        {gaMeasurementId ? (
+          <Suspense fallback={null}>
+            <GaRouteTracker initialConsent={initialConsent} />
+          </Suspense>
+        ) : null}
         {children}
+        {gaMeasurementId ? (
+          <CookieConsentBanner initialConsent={initialConsent} />
+        ) : null}
       </body>
     </html>
   );

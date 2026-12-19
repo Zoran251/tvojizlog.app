@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { BLOG_POSTS, getBlogPostBySlug } from '@/lib/blog-posts'
 import { CANONICAL_SITE_URL } from '@/lib/public-site-url'
 import { BrandLogo } from '@/components/brand-logo'
+import { CookieSettingsTrigger } from '@/components/cookie-settings-trigger'
 
 export function generateStaticParams() {
   return BLOG_POSTS.map((post) => ({ slug: post.slug }))
@@ -489,6 +490,8 @@ export default async function BlogArticlePage({
             <Link href="/terms" className="hover:text-[#d4af37] transition-colors">Uslovi korištenja</Link>
             <span aria-hidden="true">·</span>
             <Link href="/privacy" className="hover:text-[#d4af37] transition-colors">Privatnost</Link>
+            <span aria-hidden="true">·</span>
+            <CookieSettingsTrigger />
           </div>
         </div>
       </footer>

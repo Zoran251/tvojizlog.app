@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 import { BrandLogo } from '@/components/brand-logo'
+import { CookieSettingsTrigger, PrivacyConsentControl } from '@/components/cookie-settings-trigger'
 
 export const metadata: Metadata = {
   title: 'Pravila privatnosti | Tvoj Izlog',
@@ -106,7 +107,7 @@ export default function PrivacyPage() {
           Pravila privatnosti
         </h1>
         <p style={{ color: 'rgba(245,240,232,0.45)', marginBottom: '36px', fontSize: '14px' }}>
-          Verzija 3 · Posljednje ažuriranje: 8. decembar 2026.
+          Verzija 4 · Posljednje ažuriranje: 19. decembar 2026.
         </p>
 
         <div
@@ -242,7 +243,9 @@ export default function PrivacyPage() {
                 </>,
                 <>
                   <strong>Pristanak (član 6.1.a)</strong>: slanje push obavještenja u pregledaču ili na uređaju (isključivo
-                  kada korisnik sam klikne i odobri dozvolu) i objava recenzije ili komunikacija putem kontakt forme.
+                  kada korisnik sam klikne i odobri dozvolu), objava recenzije ili komunikacija putem kontakt forme, kao i{' '}
+                  <strong>opciono mjerenje posjećenosti putem Google Analytics 4</strong> koje se aktivira isključivo nakon
+                  Vašeg izričitog pristanka u baneru ili podešavanjima kolačića.
                 </>,
               ]}
             />
@@ -299,6 +302,12 @@ export default function PrivacyPage() {
                 <>
                   <strong>Google Maps Embed</strong> — prikaz mape lokacije na javnoj stranici salona kada salon upiše
                   adresu ili grad.
+                </>,
+                <>
+                  <strong>Google Analytics 4 (Google Ireland Limited / Google LLC)</strong> — opciona analitika posjećenosti
+                  i korištenja stranica radi unaprjeđenja platforme. Aktivira se <strong>isključivo uz Vaš prethodni
+                  pristanak</strong> (prije pristanka ne šalju se nikakvi zahtjevi prema Google serverima). Google Signals i
+                  oglasna personalizacija su trajno isključeni, a lični podaci, tokeni i OAuth kodovi ne šalju se u događajima.
                 </>,
                 <>
                   <strong>Kartično plaćanje i buduća monetizacija (u pripremi)</strong>: kartično plaćanje u ovom
@@ -392,11 +401,21 @@ export default function PrivacyPage() {
                   korisnik zatraži.
                 </>,
                 <>
-                  <strong>Bez oglasnog praćenja</strong>: ne koristimo kolačiće trećih strana za oglašavanje niti alate
-                  poput Google Analytics-a.
+                  <strong>Kolačić podešavanja saglasnosti (ti_analytics_consent)</strong>: neophodan first-party kolačić
+                  koji čuva Vaš izbor („Prihvati analitiku“ ili „Samo neophodni kolačići“) kako Vam se upit ne bi stalno
+                  ponavljao.
+                </>,
+                <>
+                  <strong>Analitički kolačići (Google Analytics 4 — isključivo uz pristanak)</strong>: koristimo ih samo
+                  ako kliknete „Prihvati analitiku“ za mjerenje posjeta stranica i unaprjeđenje korisničkog iskustva. Prije
+                  pristanka — kao i ako izaberete „Samo neophodni kolačići“ — Google Analytics skripta se uopšte ne učitava
+                  i ne šalje podatke. Oglasna personalizacija i Google Signals su isključeni, a osjetljivi URL parametri se
+                  automatski uklanjaju. Svoj izbor možete promijeniti ili opozvati u bilo kom trenutku ispod ili putem linka
+                  „Podešavanja kolačića“.
                 </>,
               ]}
             />
+            <PrivacyConsentControl />
           </Section>
 
           <Section title="12. Maloljetna lica">
@@ -442,9 +461,25 @@ export default function PrivacyPage() {
           textAlign: 'center',
           color: 'rgba(245,240,232,.25)',
           fontSize: '12px',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: '14px',
+          flexWrap: 'wrap',
         }}
       >
-        © {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.
+        <span>© {new Date().getFullYear()} Tvoj Izlog. Sva prava zadržana.</span>
+        <CookieSettingsTrigger
+          style={{
+            background: 'transparent',
+            border: 'none',
+            padding: 0,
+            color: 'rgba(245,240,232,0.55)',
+            fontSize: '12px',
+            cursor: 'pointer',
+            textDecoration: 'underline',
+          }}
+        />
       </footer>
     </main>
   )

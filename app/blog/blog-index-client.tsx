@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Search, ArrowRight, BookOpen } from 'lucide-react'
 import type { BlogCategory, BlogPost } from '@/lib/blog-posts'
 import { BrandLogo } from '@/components/brand-logo'
+import { CookieSettingsTrigger } from '@/components/cookie-settings-trigger'
 
 function ArticleImage({ src, alt, title }: { src: string; alt: string; title: string }) {
   const [failed, setFailed] = useState(false)
@@ -375,6 +376,8 @@ export default function BlogIndexClient({
             <Link href="/terms" className="hover:text-[#d4af37] transition-colors">Uslovi korištenja</Link>
             <span aria-hidden="true">·</span>
             <Link href="/privacy" className="hover:text-[#d4af37] transition-colors">Privatnost</Link>
+            <span aria-hidden="true">·</span>
+            <CookieSettingsTrigger />
           </div>
         </div>
       </footer>
