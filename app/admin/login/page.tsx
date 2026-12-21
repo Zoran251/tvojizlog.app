@@ -11,7 +11,7 @@ import { waitForClientSession } from '@/lib/wait-client-session'
 import { GoogleAuthButton } from '@/components/google-auth-button'
 import { BrandLogo } from '@/components/brand-logo'
 
-const ADMIN_EMAIL = 'info@tvojizlog.app'
+const ADMIN_EMAIL = 'zorandostica2@gmail.com'
 
 export default function AdminLoginPage() {
   const router = useRouter()

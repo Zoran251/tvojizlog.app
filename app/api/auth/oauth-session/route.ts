@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     if (intent === 'admin') {
       if (!isAdmin) {
         const deniedRes = NextResponse.json(
-          { error: 'Pristup admin panelu je dozvoljen isključivo verifikovanom nalogu info@tvojizlog.app.' },
+          { error: 'Pristup admin panelu je dozvoljen isključivo verifikovanom nalogu zorandostica2@gmail.com.' },
           { status: 403 },
         )
         clearAuthCookies(deniedRes)

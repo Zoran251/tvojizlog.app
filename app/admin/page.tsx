@@ -236,7 +236,7 @@ export default function AdminPage() {
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
         if (!meRes.ok) {
-          setGreska('Pristup admin panelu je odbijen. Prijavite se nalogom info@tvojizlog.app.')
+          setGreska('Pristup admin panelu je odbijen. Prijavite se nalogom zorandostica2@gmail.com.')
           return
         }
         const meJson = (await meRes.json()) as {
@@ -246,7 +246,7 @@ export default function AdminPage() {
         }
         if (cancelled) return
         if (!meJson.is_admin) {
-          setGreska('Pristup admin panelu je dozvoljen isključivo za info@tvojizlog.app.')
+          setGreska('Pristup admin panelu je dozvoljen isključivo za zorandostica2@gmail.com.')
           return
         }
 
@@ -562,7 +562,7 @@ export default function AdminPage() {
         <div style={{ maxWidth: '420px', width: '100%', background: '#111', border: `0.5px solid ${goldBorder}`, borderRadius: '20px', padding: '28px', textAlign: 'center' }}>
           <h1 style={{ fontSize: '20px', marginBottom: '10px', color: text }}>Pristup admin panelu</h1>
           <p style={{ fontSize: '13.5px', color: 'rgba(245,240,232,.65)', lineHeight: 1.55, marginBottom: '20px' }}>
-            {greska || 'Pristup admin panelu je dozvoljen isključivo nalogu info@tvojizlog.app.'}
+            {greska || 'Pristup admin panelu je dozvoljen isključivo nalogu zorandostica2@gmail.com.'}
           </p>
           <button
             type="button"

@@ -1,5 +1,5 @@
--- Namjenska tabela za platformskog administratora (isključivo info@tvojizlog.app)
--- Sigurno za ponovno pokretanje (idempotentno).
+-- Namjenska tabela za platformskog administratora (isključivo zorandostica2@gmail.com)
+-- Sigurno za ponovno pokretanje (idempotentno), uključujući i zamjenu ranijeg admin emaila.
 
 create table if not exists public.admin (
   id uuid primary key default gen_random_uuid(),
@@ -8,9 +8,16 @@ create table if not exists public.admin (
   aktivan boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint admin_only_owner_email check (lower(btrim(email)) = 'info@tvojizlog.app'),
+  constraint admin_only_owner_email check (lower(btrim(email)) = 'zorandostica2@gmail.com'),
   constraint admin_email_lowercase_unique unique (email)
 );
+
+-- Ako tabela već postoji sa starim CHECK ograničenjem, ukloni stari red i ažuriraj ograničenje
+alter table public.admin drop constraint if exists admin_only_owner_email;
+delete from public.admin where lower(btrim(email)) <> 'zorandostica2@gmail.com';
+alter table public.admin
+  add constraint admin_only_owner_email
+  check (lower(btrim(email)) = 'zorandostica2@gmail.com');
 
 -- Omogući Row Level Security — niko drugi ne može čitati ni mijenjati tabelu
 alter table public.admin enable row level security;
@@ -26,8 +33,8 @@ create policy "admin_select_self_only"
   to authenticated
   using (
     aktivan = true
-    and lower(btrim(email)) = 'info@tvojizlog.app'
-    and lower(btrim(coalesce(auth.jwt() ->> 'email', ''))) = 'info@tvojizlog.app'
+    and lower(btrim(email)) = 'zorandostica2@gmail.com'
+    and lower(btrim(coalesce(auth.jwt() ->> 'email', ''))) = 'zorandostica2@gmail.com'
   );
 
 -- Helper funkcija koju mogu koristiti buduće RLS politike (npr. za anketu)
@@ -42,8 +49,8 @@ as $$
     select 1
     from public.admin a
     where a.aktivan = true
-      and lower(btrim(a.email)) = 'info@tvojizlog.app'
-      and lower(btrim(coalesce(auth.jwt() ->> 'email', ''))) = 'info@tvojizlog.app'
+      and lower(btrim(a.email)) = 'zorandostica2@gmail.com'
+      and lower(btrim(coalesce(auth.jwt() ->> 'email', ''))) = 'zorandostica2@gmail.com'
   );
 $$;
 
@@ -70,7 +77,7 @@ create trigger trg_admin_updated_at
 
 -- Upiši isključivo vlasnika platforme
 insert into public.admin (email, role, aktivan)
-values ('info@tvojizlog.app', 'platform_admin', true)
+values ('zorandostica2@gmail.com', 'platform_admin', true)
 on conflict (email) do update
 set role = 'platform_admin',
     aktivan = true,

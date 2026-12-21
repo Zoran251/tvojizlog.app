@@ -159,7 +159,7 @@ function AuthCallbackInner() {
           await supabase.auth.signOut({ scope: 'local' })
           setGreska(
             data.error ||
-              'Pristup admin panelu je dozvoljen isključivo verifikovanom nalogu info@tvojizlog.app.',
+              'Pristup admin panelu je dozvoljen isključivo verifikovanom nalogu zorandostica2@gmail.com.',
           )
           return
         }
