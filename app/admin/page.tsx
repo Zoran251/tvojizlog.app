@@ -8,8 +8,9 @@ import { fileToUslugaSlikaDataUrl } from '@/lib/usluga-slika'
 import { BrandLogo } from '@/components/brand-logo'
 import { inferSalonKategorija, SALON_CATEGORIES } from '@/lib/salon-categories'
 import { buildSalonCanonicalPath } from '@/lib/public-site-url'
+import { AdminSurveysTab } from '@/components/admin/admin-surveys-tab'
 
-type AdminTab = 'saloni' | 'usluge' | 'lager' | 'termini' | 'zaposleni' | 'rashodi' | 'lojalnost' | 'kupci_crna_lista' | 'zalbe' | 'pretplate' | 'poruke'
+type AdminTab = 'saloni' | 'usluge' | 'lager' | 'termini' | 'zaposleni' | 'rashodi' | 'lojalnost' | 'kupci_crna_lista' | 'zalbe' | 'pretplate' | 'poruke' | 'ankete'
 
 interface AdminDataRow {
   id: string
@@ -28,6 +29,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   zalbe: 'Prigovori / Žalbe',
   pretplate: 'Pretplate',
   poruke: 'Poruke',
+  ankete: 'Ankete',
 }
 
 class ApiAuthError extends Error {
@@ -131,6 +133,14 @@ export default function AdminPage() {
   }, [])
 
   const ucitajPodatke = useCallback(async (token: string, tabela: string) => {
+    if (tabela === 'ankete') {
+      setGreska('')
+      setUspjeh('')
+      setForma({})
+      setSelektovanSalon(null)
+      selektovanSalonRef.current = null
+      return
+    }
     if (tabela === 'pretplate') {
       const res = await fetch('/api/admin/pretplate', { headers: { Authorization: `Bearer ${token}` } })
       const json = (await res.json()) as { error?: string; code?: string; data?: AdminDataRow[] }
@@ -543,6 +553,7 @@ export default function AdminPage() {
         zalbe: ['id', 'ime', 'telefon', 'email', 'nivo', 'razlog_blokade', 'razlog_zalbe', 'status', 'admin_napomena'],
         pretplate: ['salon_naziv', 'plan_tip', 'status', 'starts_at', 'expires_at', 'cijena_eur'],
         poruke: ['id', 'name', 'email', 'subject', 'type', 'status', 'created_at'],
+        ankete: [],
       }
       return defaults[aktivnaTabela] || []
     }
@@ -649,7 +660,7 @@ export default function AdminPage() {
   }
 
   const fields = getFields()
-  const tabNav: AdminTab[] = ['saloni', 'usluge', 'lager', 'termini', 'zaposleni', 'rashodi', 'lojalnost', 'kupci_crna_lista', 'zalbe', 'pretplate', 'poruke']
+  const tabNav: AdminTab[] = ['saloni', 'usluge', 'lager', 'termini', 'zaposleni', 'rashodi', 'lojalnost', 'kupci_crna_lista', 'zalbe', 'pretplate', 'poruke', 'ankete']
   const ignoreFields = new Set(['created_at', 'updated_at', '_table'])
 
   return (
@@ -791,6 +802,15 @@ export default function AdminPage() {
           </div>
         )}
 
+        {aktivnaTabela === 'ankete' ? (
+          <AdminSurveysTab
+            fetchToken={fetchToken}
+            onMfaRequired={() => {
+              setMfaGateRequired(true)
+              void fetchToken().then((t) => pokreniMfaVerifikaciju(t)).catch(() => undefined)
+            }}
+          />
+        ) : (
         <div className="admin-split-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) minmax(400px, 1.5fr)', gap: '20px' }}>
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
@@ -1196,6 +1216,7 @@ export default function AdminPage() {
             )}
           </div>
         </div>
+        )}
       </div>
 
       <style>{`

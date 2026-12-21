@@ -9,6 +9,7 @@ const PUBLIC_ALLOW = [
   '/grumeri',
   '/veterinari',
   '/demo',
+  '/anketa',
   '/privacy',
   '/terms',
   '/llms.txt',

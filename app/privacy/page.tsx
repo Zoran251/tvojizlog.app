@@ -107,7 +107,7 @@ export default function PrivacyPage() {
           Pravila privatnosti
         </h1>
         <p style={{ color: 'rgba(245,240,232,0.45)', marginBottom: '36px', fontSize: '14px' }}>
-          Verzija 4 · Posljednje ažuriranje: 19. decembar 2026.
+          Verzija 5 · Posljednje ažuriranje: 20. decembar 2026.
         </p>
 
         <div
@@ -130,8 +130,8 @@ export default function PrivacyPage() {
             <p style={{ marginTop: '10px' }}>
               Obrada ličnih podataka vrši se u skladu sa Zakonom o zaštiti podataka o ličnosti Republike Srbije, Zakonom
               o zaštiti ličnih podataka Bosne i Hercegovine i odredbama GDPR-a. Kontakt za pitanja privatnosti:{' '}
-              <a href="mailto:privacy@tvojizlog.app" style={{ color: GOLD }}>
-                privacy@tvojizlog.app
+              <a href="mailto:info@tvojizlog.app" style={{ color: GOLD }}>
+                info@tvojizlog.app
               </a>
               .
             </p>
@@ -220,6 +220,28 @@ export default function PrivacyPage() {
                   <strong>Tehnički i bezbjednosni podaci</strong>: IP adresa (isključivo za zaštitu od prekomjernih
                   zahtjeva — rate limiting), user agent, revizioni logovi bezbjednosnih događaja i pretplate za push
                   obavještenja (Web Push subscription / FCM token).
+                </>,
+              ]}
+            />
+
+            <SubTitle>Od učesnika pilot-ankete (/anketa)</SubTitle>
+            <BulletList
+              items={[
+                <>
+                  <strong>Anonimni odgovori na pitanja</strong>: izabrana uloga (vlasnik salona ili klijent), odgovori na
+                  pitanja 1–4 i opcioni tačan iznos mjesečne cijene u KM. Anonimni odgovori <strong>ne povezuju se</strong>{' '}
+                  sa korisničkim nalozima, a u tabelu odgovora <strong>ne čuvaju se IP adrese niti digitalni otisci
+                  uređaja (fingerprinting)</strong>.
+                </>,
+                <>
+                  <strong>Opcioni kontakt podaci (isključivo uz Vašu saglasnost)</strong>: ukoliko dobrovoljno zatražite
+                  informacije ili pilot-testiranje, čuvaju se naziv salona (kod vlasnika), email adresa, opcioni broj
+                  telefona, tip interesovanja, izvor i status kontakta, dvije odvojene saglasnosti (kontakt i opcioni
+                  marketing), verzija i vrijeme davanja saglasnosti, kao i vrijeme eventualnog povlačenja saglasnosti.
+                </>,
+                <>
+                  <strong>Bez automatizovanog profilisanja</strong>: odgovori iz ankete ne koriste se za automatizovano
+                  donošenje odluka niti za automatizovano profilisanje ispitanika.
                 </>,
               ]}
             />
@@ -348,6 +370,12 @@ export default function PrivacyPage() {
                   <strong>Automatske sigurnosne kopije (backup)</strong>: rotiraju se ciklično u okviru infrastrukture
                   baze podataka (do 30 dana).
                 </>,
+                <>
+                  <strong>Podaci pilot-ankete (/anketa)</strong>: anonimni istraživački odgovori čuvaju se do 12 mjeseci
+                  nakon završetka pilot-faze radi analize potreba tržišta. Opcioni kontakt podaci čuvaju se do povlačenja
+                  saglasnosti, prestanka svrhe komunikacije ili podnošenja zahtjeva za brisanje (najduže 12 mjeseci od
+                  posljednje aktivnosti).
+                </>,
               ]}
             />
           </Section>
@@ -364,8 +392,8 @@ export default function PrivacyPage() {
               svakom nivou ima direktno pravo da u aplikaciji podnese <strong>žalbu administratoru</strong> radi ljudske
               provjere i eventualnog brisanja blokade, a i sam salon može u svakom trenutku ukloniti blokadu svog
               klijenta. Zahtjeve u vezi sa terminima možete uputiti direktno salonu ili nama na{' '}
-              <a href="mailto:privacy@tvojizlog.app" style={{ color: GOLD }}>
-                privacy@tvojizlog.app
+              <a href="mailto:info@tvojizlog.app" style={{ color: GOLD }}>
+                info@tvojizlog.app
               </a>
               , a mi ćemo odgovoriti u roku od najkasnije 30 dana. Takođe imate pravo podnošenja pritužbe nadležnom
               nadzornom organu (Povjereniku za informacije od javnog značaja i zaštitu podataka o ličnosti u Srbiji,
@@ -435,8 +463,8 @@ export default function PrivacyPage() {
             </p>
             <p style={{ marginTop: '10px' }}>
               Kontakt za privatnost:{' '}
-              <a href="mailto:privacy@tvojizlog.app" style={{ color: GOLD }}>
-                privacy@tvojizlog.app
+              <a href="mailto:info@tvojizlog.app" style={{ color: GOLD }}>
+                info@tvojizlog.app
               </a>{' '}
               ili putem{' '}
               <Link href="/#contact" style={{ color: GOLD }}>

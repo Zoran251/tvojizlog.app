@@ -1412,6 +1412,12 @@ export default function SalonProLanding() {
               Javi nam se — odgovaramo u roku od 24h. Za detaljnu prezentaciju možeš zakazati i konsultaciju.
             </p>
             <ContactForm />
+            <p className="mt-8 text-xs sm:text-sm text-[#f5f0e8]/55">
+              Želite da pomognete razvoj platforme?{' '}
+              <Link href="/anketa" className="text-[#d4af37] hover:underline font-medium">
+                Popunite kratku pilot-anketu (~2 min) →
+              </Link>
+            </p>
           </div>
         </div>
       </section>
@@ -1436,6 +1442,8 @@ export default function SalonProLanding() {
             <FooterLink href="/blog">Blog</FooterLink>
             <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
             <FooterLink href="/demo">Demo</FooterLink>
+            <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
+            <FooterLink href="/anketa">Pilot anketa</FooterLink>
             <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
             <FooterLink href="/terms">Uslovi korištenja</FooterLink>
             <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
