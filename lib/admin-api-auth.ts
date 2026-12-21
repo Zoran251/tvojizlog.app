@@ -1,6 +1,6 @@
 import { createClient, type User } from '@supabase/supabase-js'
 import { getPublicSupabaseEnv } from '@/lib/env-supabase'
-import { isPlatformAdminUser } from '@/lib/platform-admin'
+import { verifyPlatformAdminInDatabase } from '@/lib/platform-admin'
 import { getBearerToken } from '@/lib/salon-auth'
 
 export { getBearerToken }
@@ -44,7 +44,8 @@ export async function inspectPlatformAdminSession(token: string): Promise<
   }
 
   const user = data.user
-  const isAdmin = isPlatformAdminUser(user)
+  const userClient = getAnonClient(token)
+  const isAdmin = await verifyPlatformAdminInDatabase(user, userClient)
   if (!isAdmin) {
     return {
       ok: true,
@@ -59,7 +60,6 @@ export async function inspectPlatformAdminSession(token: string): Promise<
   let mfaEnrolled = false
   let aal = 'aal1'
 
-  const userClient = getAnonClient(token)
   if (userClient) {
     try {
       const [{ data: aalData }, { data: factorsData }] = await Promise.all([

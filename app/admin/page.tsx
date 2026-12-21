@@ -230,19 +230,25 @@ export default function AdminPage() {
       try {
         const session = await waitForClientSession()
         if (cancelled) return
-        if (!session?.user) { router.replace('/login'); return }
+        if (!session?.user) { router.replace('/admin/login'); return }
 
         const meRes = await fetch('/api/admin/me', {
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
-        if (!meRes.ok) { router.replace('/dashboard'); return }
+        if (!meRes.ok) {
+          setGreska('Pristup admin panelu je odbijen. Prijavite se nalogom info@tvojizlog.app.')
+          return
+        }
         const meJson = (await meRes.json()) as {
           is_admin?: boolean
           mfa_required?: boolean
           mfa_enrolled?: boolean
         }
         if (cancelled) return
-        if (!meJson.is_admin) { router.replace('/dashboard'); return }
+        if (!meJson.is_admin) {
+          setGreska('Pristup admin panelu je dozvoljen isključivo za info@tvojizlog.app.')
+          return
+        }
 
         setAutorizovan(true)
         setMfaEnrolled(Boolean(meJson.mfa_enrolled))
@@ -415,7 +421,7 @@ export default function AdminPage() {
       supabase.auth.signOut(),
       fetch('/api/auth/signout', { method: 'POST' }),
     ])
-    router.push('/login')
+    router.push('/admin/login')
   }
 
   const verifikujMfaKod = async () => {
@@ -550,7 +556,25 @@ export default function AdminPage() {
     return <div style={{ background: '#0a0a0a', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: muted, fontFamily: 'sans-serif' }}>Učitavanje admin panela…</div>
   }
 
-  if (!autorizovan) return null
+  if (!autorizovan) {
+    return (
+      <div style={{ background: '#0a0a0a', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', color: text, fontFamily: 'sans-serif' }}>
+        <div style={{ maxWidth: '420px', width: '100%', background: '#111', border: `0.5px solid ${goldBorder}`, borderRadius: '20px', padding: '28px', textAlign: 'center' }}>
+          <h1 style={{ fontSize: '20px', marginBottom: '10px', color: text }}>Pristup admin panelu</h1>
+          <p style={{ fontSize: '13.5px', color: 'rgba(245,240,232,.65)', lineHeight: 1.55, marginBottom: '20px' }}>
+            {greska || 'Pristup admin panelu je dozvoljen isključivo nalogu info@tvojizlog.app.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void odjava()}
+            style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: 'none', background: 'linear-gradient(135deg,#d4af37,#b8960c)', color: '#0a0a0a', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}
+          >
+            Odjavi se i idi na Admin prijavu →
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (mfaGateRequired) {
     return (

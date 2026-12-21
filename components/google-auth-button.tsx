@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { getSafeNextPath, isSalonPublicPath } from '@/lib/safe-next-path'
 import { getPublicSiteBase } from '@/lib/public-site-url'
 
-export type GoogleAuthIntent = 'salon' | 'customer'
+export type GoogleAuthIntent = 'salon' | 'customer' | 'admin'
 
 type GoogleAuthButtonProps = {
   intent: GoogleAuthIntent

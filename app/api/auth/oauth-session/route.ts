@@ -6,7 +6,7 @@ import { getServerSupabaseClient } from '@/lib/server-supabase'
 import { rateLimitByIpDistributed } from '@/lib/rate-limit'
 import { verifySameOrigin } from '@/lib/csrf-origin'
 import { clearAuthCookies, setAuthCookies } from '@/lib/auth-cookies'
-import { isPlatformAdminUser } from '@/lib/platform-admin'
+import { verifyPlatformAdminInDatabase } from '@/lib/platform-admin'
 import { APP_ROLE_KEY, getAppRole } from '@/lib/user-role'
 import {
   buildBlockedCustomerMessage,
@@ -19,7 +19,7 @@ const oauthSessionSchema = z.object({
   access_token: z.string().min(10, 'Nedostaje access token.').max(8192),
   refresh_token: z.string().min(5, 'Nedostaje refresh token.').max(4096),
   expires_in: z.number().int().positive().max(60 * 60 * 24 * 7).optional(),
-  intent: z.enum(['salon', 'customer']),
+  intent: z.enum(['salon', 'customer', 'admin']),
 })
 
 export async function POST(request: Request) {
@@ -68,7 +68,46 @@ export async function POST(request: Request) {
     const srv = getServerSupabaseClient()
     const db = srv ?? userClient
 
-    const isAdmin = isPlatformAdminUser(user)
+    const isAdmin = await verifyPlatformAdminInDatabase(user, srv ?? userClient)
+
+    if (intent === 'admin') {
+      if (!isAdmin) {
+        const deniedRes = NextResponse.json(
+          { error: 'Pristup admin panelu je dozvoljen isključivo verifikovanom nalogu info@tvojizlog.app.' },
+          { status: 403 },
+        )
+        clearAuthCookies(deniedRes)
+        return deniedRes
+      }
+
+      const meta = (user.user_metadata || {}) as Record<string, unknown>
+      const fullName =
+        (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+        (typeof meta.name === 'string' && meta.name.trim()) ||
+        ''
+
+      const adminResponse = NextResponse.json({
+        ok: true,
+        is_admin: true,
+        has_salon: false,
+        salon_slug: null,
+        has_customer_profile: false,
+        kupac_ime: null,
+        kupac_telefon: null,
+        role_conflict: null,
+        user: {
+          id: user.id,
+          email: user.email ?? '',
+          full_name: fullName,
+        },
+      })
+      setAuthCookies(adminResponse, {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: expiresIn,
+      })
+      return adminResponse
+    }
 
     // Provjera postojećeg salona
     let salonRow: { id: string; slug: string | null } | null = null

@@ -38,10 +38,12 @@ function AuthCallbackInner() {
   const rawNext = searchParams.get('next')
   const nextPath = getSafeNextPath(rawNext)
   const rawIntent = searchParams.get('intent')
-  const intent: 'salon' | 'customer' =
-    rawIntent === 'customer' || isSalonPublicPath(nextPath) || nextPath.startsWith('/kupac')
-      ? 'customer'
-      : 'salon'
+  const intent: 'salon' | 'customer' | 'admin' =
+    rawIntent === 'admin' || nextPath === '/admin' || nextPath.startsWith('/admin/')
+      ? 'admin'
+      : rawIntent === 'customer' || isSalonPublicPath(nextPath) || nextPath.startsWith('/kupac')
+        ? 'customer'
+        : 'salon'
   const refKod = (searchParams.get('ref') ?? '').trim().slice(0, 32)
   const oauthError = searchParams.get('error')
   const oauthErrorDesc = searchParams.get('error_description')
@@ -152,6 +154,19 @@ function AuthCallbackInner() {
         return
       }
 
+      if (intent === 'admin') {
+        if (syncRes.status === 403 || !syncRes.ok || !data.ok || !data.is_admin) {
+          await supabase.auth.signOut({ scope: 'local' })
+          setGreska(
+            data.error ||
+              'Pristup admin panelu je dozvoljen isključivo verifikovanom nalogu info@tvojizlog.app.',
+          )
+          return
+        }
+        router.replace('/admin')
+        return
+      }
+
       if (!syncRes.ok || !data.ok) {
         setGreska(data.error || 'Provjera Google naloga nije uspjela.')
         return
@@ -240,9 +255,11 @@ function AuthCallbackInner() {
   }, [code, intent, nextPath, oauthError, oauthErrorDesc, refKod, router])
 
   const fallbackHref =
-    intent === 'customer'
-      ? `/kupac/prijava${nextPath !== '/' ? `?next=${encodeURIComponent(nextPath)}` : ''}`
-      : '/login'
+    intent === 'admin'
+      ? '/admin/login'
+      : intent === 'customer'
+        ? `/kupac/prijava${nextPath !== '/' ? `?next=${encodeURIComponent(nextPath)}` : ''}`
+        : '/login'
 
   return (
     <main
