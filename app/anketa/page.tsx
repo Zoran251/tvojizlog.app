@@ -16,19 +16,19 @@ export const metadata: Metadata = {
 export default function AnketaPage() {
   return (
     <main className="min-h-screen bg-[#0a0a0a] text-[#f5f0e8] flex flex-col">
-      <nav className="sticky top-0 z-40 flex items-center justify-between gap-4 px-4 sm:px-8 py-4 border-b border-[#d4af37]/20 bg-[#0a0a0a]/95 backdrop-blur">
+      <nav className="sticky top-0 z-40 h-[68px] flex items-center justify-between gap-4 px-4 sm:px-8 border-b border-[#d4af37]/20 bg-[#0a0a0a]/95 backdrop-blur">
         <Link href="/" className="no-underline shrink-0">
           <BrandLogo variant="nav" />
         </Link>
         <Link
           href="/"
-          className="text-xs sm:text-sm text-[#f5f0e8]/60 hover:text-[#d4af37] transition-colors whitespace-nowrap"
+          className="text-xs sm:text-sm text-[#f5f0e8]/65 hover:text-[#d4af37] transition-colors whitespace-nowrap"
         >
           ← Nazad na početnu
         </Link>
       </nav>
 
-      <div className="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-14">
+      <div className="flex-1 w-full">
         <PilotSurveyForm />
       </div>
 

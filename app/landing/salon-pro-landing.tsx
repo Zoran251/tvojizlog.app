@@ -607,6 +607,12 @@ export default function SalonProLanding() {
               Demo
             </Link>
             <Link
+              href="/anketa"
+              className="text-sm text-[#D4AF37] hover:text-[#E8C95A] font-medium transition-colors duration-250 whitespace-nowrap shrink-0"
+            >
+              Anketa
+            </Link>
+            <Link
               href="/login"
               className="text-sm text-[#C7C7C7] hover:text-[#D4AF37] transition-colors duration-250 whitespace-nowrap shrink-0"
             >
@@ -614,7 +620,13 @@ export default function SalonProLanding() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <Link
+              href="/anketa"
+              className="md:hidden text-xs font-medium text-[#D4AF37] hover:text-[#E8C95A] px-2.5 py-2 rounded-[10px] border border-[#D4AF37]/35 whitespace-nowrap shrink-0 transition-colors"
+            >
+              Anketa
+            </Link>
             <Link
               href="/registracija"
               className="bg-[#D4AF37] hover:bg-[#E8C95A] hover:-translate-y-0.5 text-[#080808] px-[14px] py-[11px] sm:px-6 sm:py-[13px] rounded-[10px] text-xs sm:text-sm font-bold transition-all duration-250 whitespace-nowrap shrink-0"
@@ -1412,12 +1424,6 @@ export default function SalonProLanding() {
               Javi nam se — odgovaramo u roku od 24h. Za detaljnu prezentaciju možeš zakazati i konsultaciju.
             </p>
             <ContactForm />
-            <p className="mt-8 text-xs sm:text-sm text-[#f5f0e8]/55">
-              Želite da pomognete razvoj platforme?{' '}
-              <Link href="/anketa" className="text-[#d4af37] hover:underline font-medium">
-                Popunite kratku pilot-anketu (~2 min) →
-              </Link>
-            </p>
           </div>
         </div>
       </section>
@@ -1442,8 +1448,6 @@ export default function SalonProLanding() {
             <FooterLink href="/blog">Blog</FooterLink>
             <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
             <FooterLink href="/demo">Demo</FooterLink>
-            <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
-            <FooterLink href="/anketa">Pilot anketa</FooterLink>
             <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
             <FooterLink href="/terms">Uslovi korištenja</FooterLink>
             <span className="text-[#f5f0e8]/20" aria-hidden="true">·</span>
