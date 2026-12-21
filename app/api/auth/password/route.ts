@@ -148,6 +148,23 @@ export async function POST(request: Request) {
     if (action === 'signin') {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) {
+        const errCode = (error.code || '').toLowerCase()
+        const errMsg = (error.message || '').toLowerCase()
+        if (errCode === 'email_not_confirmed' || errMsg.includes('email not confirmed')) {
+          return NextResponse.json(
+            {
+              error:
+                'Email adresa nije potvrđena. U Supabase → Authentication → Users kliknite na korisnika i potvrdite email (ili ga kreirajte uz Auto Confirm User).',
+            },
+            { status: 403 },
+          )
+        }
+        if (error.status === 429 || errCode.includes('rate_limit')) {
+          return NextResponse.json(
+            { error: 'Previše pokušaja prijave. Sačekajte minut pa pokušajte ponovo.' },
+            { status: 429 },
+          )
+        }
         return NextResponse.json({ error: 'Neispravan email ili lozinka.' }, { status: 401 })
       }
 

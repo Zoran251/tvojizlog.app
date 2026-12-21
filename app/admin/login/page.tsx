@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { Eye, EyeOff } from 'lucide-react'
 import { authPasswordViaApi } from '@/lib/auth-via-api'
 import { formatAuthError } from '@/lib/format-auth-error'
 import { supabase } from '@/lib/supabase'
@@ -18,6 +20,7 @@ export default function AdminLoginPage() {
   const [greska, setGreska] = useState('')
   const [email, setEmail] = useState('')
   const [lozinka, setLozinka] = useState('')
+  const [prikaziLozinku, setPrikaziLozinku] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -137,24 +140,42 @@ export default function AdminLoginPage() {
             />
           </div>
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-[#f5f0e8]/45 mb-1.5">
-              Lozinka
-            </label>
-            <input
-              name="lozinka"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Vaša admin lozinka"
-              value={lozinka}
-              onChange={(e) => {
-                setLozinka(e.target.value)
-                setGreska('')
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleLogin()
-              }}
-              className="w-full rounded-xl border border-[#d4af37]/25 bg-[#1a1a1a] px-4 py-3 text-sm text-[#f5f0e8] placeholder:text-[#f5f0e8]/30 focus:outline-none focus:border-[#d4af37]/70"
-            />
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-[11px] uppercase tracking-wider text-[#f5f0e8]/45">
+                Lozinka
+              </label>
+              <Link
+                href="/zaboravljena-lozinka"
+                className="text-xs text-[#d4af37]/80 hover:text-[#d4af37] transition-colors"
+              >
+                Zaboravljena lozinka?
+              </Link>
+            </div>
+            <div className="relative">
+              <input
+                name="lozinka"
+                type={prikaziLozinku ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Vaša admin lozinka"
+                value={lozinka}
+                onChange={(e) => {
+                  setLozinka(e.target.value)
+                  setGreska('')
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleLogin()
+                }}
+                className="w-full rounded-xl border border-[#d4af37]/25 bg-[#1a1a1a] pl-4 pr-11 py-3 text-sm text-[#f5f0e8] placeholder:text-[#f5f0e8]/30 focus:outline-none focus:border-[#d4af37]/70"
+              />
+              <button
+                type="button"
+                onClick={() => setPrikaziLozinku((prev) => !prev)}
+                aria-label={prikaziLozinku ? 'Sakrij lozinku' : 'Prikaži lozinku'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#f5f0e8]/50 hover:text-[#d4af37] transition-colors cursor-pointer"
+              >
+                {prikaziLozinku ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
         </div>
 
